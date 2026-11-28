@@ -692,6 +692,14 @@ export function mountWorkspaceExperience(): void {
     shell.dataset.motion = workspacePreferences.reduceMotion ? 'reduced' : 'normal';
   }
 
+  function syncWorkspaceSettingsForAccount(): void {
+    workspacePreferences = readWorkspacePreferences();
+    settingsTheme.value = workspacePreferences.theme;
+    settingsPhoneProfile.value = workspacePreferences.defaultPhoneProfile;
+    settingsReduceMotion.checked = workspacePreferences.reduceMotion;
+    applyWorkspacePreferences();
+  }
+
   function setupWorkspaceSettings(): void {
     settingsTheme.value = workspacePreferences.theme;
     settingsPhoneProfile.value = workspacePreferences.defaultPhoneProfile;
@@ -773,6 +781,7 @@ export function mountWorkspaceExperience(): void {
 
   window.addEventListener('grixdroid:workspace-ready', () => {
     if (account && settingsEmail) settingsEmail.textContent = account.textContent || 'Account connected';
+    syncWorkspaceSettingsForAccount();
     if (activePage === 'apps') {
       void loadApps();
       void loadReadyDevices();

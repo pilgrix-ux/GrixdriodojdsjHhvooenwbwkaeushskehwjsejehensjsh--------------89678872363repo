@@ -78,6 +78,13 @@ function currentAccountId(): string {
 }
 
 function createPhone(index: number): GrixPhone {
+  let defaultDisplayProfile: 'standard' | 'compact' = 'standard';
+  try {
+    const preferences = JSON.parse(localStorage.getItem('grixdroid.workspace-settings.v1:' + currentAccountId()) || '{}') as { defaultPhoneProfile?: unknown };
+    if (preferences.defaultPhoneProfile === 'compact') defaultDisplayProfile = 'compact';
+  } catch {
+    // Use the standard display profile when workspace preferences are unavailable.
+  }
   return {
     id: 'grix-phone-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8),
     name: 'GRIX Phone ' + String(index).padStart(2, '0'),
@@ -86,7 +93,7 @@ function createPhone(index: number): GrixPhone {
     notes: '',
     tasks: [],
     wallpaper: 'aurora',
-    displayProfile: 'standard',
+    displayProfile: defaultDisplayProfile,
   };
 }
 
@@ -352,6 +359,7 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
     list.replaceChildren();
     count.textContent = phones.length + (phones.length === 1 ? ' phone' : ' phones');
     for (const phone of phones) {
+      const row = element('div', 'grix-vphone-list-row');
       const button = element('button', 'grix-vphone-list-item' + (phone.id === activePhoneId ? ' active' : ''));
       button.type = 'button';
       button.setAttribute('aria-pressed', String(phone.id === activePhoneId));
@@ -366,7 +374,16 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
         orientation = 'portrait';
         render();
       });
-      list.append(button);
+      row.append(button);
+      if (phones.length > 1) {
+        const remove = element('button', 'grix-vphone-list-delete', '×');
+        remove.type = 'button';
+        remove.dataset.deletePhone = phone.id;
+        remove.setAttribute('aria-label', 'Delete ' + phone.name);
+        remove.title = 'Delete phone';
+        row.append(remove);
+      }
+      list.append(row);
     }
   }
 
@@ -703,6 +720,7 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
   }
 
   function renderPhone(): void {
+    window.clearInterval(clockTimer);
     const phone = activePhone();
     selectedName.textContent = phone.name;
     selectedProfile.textContent = 'GRIX OS · ' + (phone.displayProfile === 'compact' ? 'Compact display' : 'Standard display');

@@ -1,4 +1,5 @@
 import './workspace-experience.css';
+import { mountGrixVirtualPhoneWorkspace } from './grix-virtual-phones';
 import './workspace-polish.css';
 
 type StoredSession = {
@@ -144,6 +145,7 @@ export function mountWorkspaceExperience(): void {
   if (!root || !dashboard) return;
 
   const toolbar = dashboard.querySelector<HTMLElement>('.grix-cloud-toolbar');
+  const account = toolbar?.querySelector<HTMLElement>('#grix-cloud-account');
   const signOut = toolbar?.querySelector<HTMLButtonElement>('#grix-cloud-signout');
   const refresh = toolbar?.querySelector<HTMLButtonElement>('#grix-cloud-refresh');
   const sectionHeadings = dashboard.querySelectorAll<HTMLElement>('.grix-cloud-section-heading');
@@ -162,9 +164,11 @@ export function mountWorkspaceExperience(): void {
     '  <div class="grix-workspace-side-brand"><span class="grix-workspace-mark">G</span><span><strong>GRIXDroid</strong><small>VIRTUAL PHONE WORKSPACE</small></span></div>',
     '  <div class="grix-workspace-side-label">WORKSPACE</div>',
     '  <nav class="grix-workspace-nav">',
-    '    <button class="grix-workspace-nav-item active" type="button" data-page="apps"><span class="grix-workspace-nav-icon">▦</span><span>Apps</span></button>',
-    '    <button class="grix-workspace-nav-item" type="button" data-page="sandbox"><span class="grix-workspace-nav-icon">▣</span><span>Device Sandbox</span></button>',
+    '    <button class="grix-workspace-nav-item" type="button" data-page="apps"><span class="grix-workspace-nav-icon">▦</span><span>Apps</span></button>',
+    '    <button class="grix-workspace-nav-item active" type="button" data-page="virtual-phones"><span class="grix-workspace-nav-icon">▣</span><span>Virtual Phones</span></button>',
+    '    <button class="grix-workspace-nav-item" type="button" data-page="sandbox"><span class="grix-workspace-nav-icon">▤</span><span>Device Sandbox</span></button>',
     '    <button class="grix-workspace-nav-item" type="button" data-page="sessions"><span class="grix-workspace-nav-icon">◷</span><span>Session History</span></button>',
+    '    <button class="grix-workspace-nav-item" type="button" data-page="settings"><span class="grix-workspace-nav-icon">⚙</span><span>Settings</span></button>',
     '  </nav>',
     '  <div class="grix-workspace-side-footer">',
     '    <div class="grix-workspace-side-note"><span class="grix-workspace-side-dot"></span><span>Private workspace</span></div>',
@@ -186,6 +190,9 @@ export function mountWorkspaceExperience(): void {
     '      <input id="grix-app-file-input" type="file" accept=".apk,application/vnd.android.package-archive" multiple hidden>',
     '      <p class="grix-workspace-footnote">APK files are private to your account. Groups are saved in this browser. Maximum APK size: 50 MB.</p>',
     '    </section>',
+    '    <section class="grix-workspace-page" data-page-panel="virtual-phones">',
+    '      <div id="grix-virtual-phone-root"></div>',
+    '    </section>',
     '    <section class="grix-workspace-page" data-page-panel="sandbox" hidden>',
     '      <div class="grix-workspace-page-intro"><div><h2>Device Sandbox</h2><p>Request an Android device, then open its screen when it is ready.</p></div></div>',
     '      <div class="grix-workspace-device-section" id="grix-workspace-device-section"></div>',
@@ -198,16 +205,29 @@ export function mountWorkspaceExperience(): void {
     '      <div class="grix-session-feedback" id="grix-session-feedback" role="status" hidden></div>',
     '      <div class="grix-session-list" id="grix-session-list"><div class="grix-workspace-empty"><span class="grix-workspace-empty-icon">◷</span><strong>No sessions recorded yet</strong><p>When a device session is recorded, it will appear here.</p></div></div>',
     '    </section>',
+    '    <section class="grix-workspace-page" data-page-panel="settings" hidden>',
+    '      <div class="grix-workspace-page-intro"><div><h2>Settings</h2><p>Manage your account, workspace preferences and local GRIX phone data.</p></div></div>',
+    '      <div class="grix-settings-grid">',
+    '        <section class="grix-settings-card"><div class="grix-settings-card-heading"><span>ACCOUNT</span><h3>Account & security</h3><p>Your account details and sign-in controls.</p></div><div class="grix-settings-account-row"><span class="grix-settings-account-avatar">G</span><div><small>Signed-in account</small><strong id="grix-settings-email">Account connected</strong></div></div><div id="grix-settings-signout-slot"></div><p class="grix-settings-help">Signing out ends this browser session. Your cloud files and saved account data are not deleted.</p></section>',
+    '        <section class="grix-settings-card"><div class="grix-settings-card-heading"><span>APPEARANCE</span><h3>Workspace preferences</h3><p>Choose how GRIXDroid looks and how new virtual phones start.</p></div><label class="grix-settings-field">Theme<select id="grix-settings-theme"><option value="system">Use device setting</option><option value="light">Light</option><option value="dark">Dark</option></select></label><label class="grix-settings-field">Default virtual phone display<select id="grix-settings-phone-profile"><option value="standard">Standard · 360 × 800</option><option value="compact">Compact · 320 × 720</option></select></label><label class="grix-settings-toggle"><span><strong>Reduce motion</strong><small>Use fewer animations across the workspace.</small></span><input id="grix-settings-reduce-motion" type="checkbox"></label></section>',
+    '        <section class="grix-settings-card"><div class="grix-settings-card-heading"><span>STORAGE & DATA</span><h3>Virtual phone storage</h3><p>Virtual phones and their files are stored locally in this browser profile.</p></div><div class="grix-settings-data-row"><span>Phone profiles and app data</span><strong id="grix-settings-phone-storage">Calculating…</strong></div><div class="grix-settings-data-row"><span>Browser storage on this site</span><strong id="grix-settings-browser-storage">Checking…</strong></div><button class="grix-workspace-button danger" id="grix-settings-reset-phones" type="button">Reset virtual phone data</button><p class="grix-settings-help">This removes local GRIX virtual phones, their notes, tasks and saved files for this account in this browser. It does not delete cloud Android devices or your APK library.</p></section>',
+    '        <section class="grix-settings-card"><div class="grix-settings-card-heading"><span>ABOUT</span><h3>GRIXDroid</h3><p>GRIX OS 0.1 · Browser-native virtual phone runtime.</p></div><div class="grix-settings-data-row"><span>Runtime</span><strong>GRIX Native · Web</strong></div><div class="grix-settings-data-row"><span>Android APK compatibility</span><strong>In development</strong></div><p class="grix-settings-help">GRIX apps run inside the custom runtime. Existing Android APKs require a separate compatibility layer and are not guaranteed to run here.</p></section>',
+    '      </div>',
+    '    </section>',
     '  </div>',
     '</main>',
     '</div>',
   ].join('');
 
-  const sideFooter = shell.querySelector<HTMLElement>('.grix-workspace-side-footer');
-  if (signOut && sideFooter) {
-    signOut.className = 'grix-workspace-signout';
+  const settingsAccount = shell.querySelector<HTMLElement>('#grix-settings-email');
+  const settingsSignOut = shell.querySelector<HTMLElement>('#grix-settings-signout-slot');
+  if (account && settingsAccount) {
+    settingsAccount.textContent = account.textContent || 'Account connected';
+  }
+  if (signOut && settingsSignOut) {
+    signOut.className = 'grix-workspace-button danger';
     signOut.setAttribute('aria-label', 'Sign out of GRIXDroid');
-    sideFooter.append(signOut);
+    settingsSignOut.append(signOut);
   }
   refresh?.remove();
   toolbar?.remove();
@@ -280,6 +300,9 @@ export function mountWorkspaceExperience(): void {
   new MutationObserver(syncBrandVisibility).observe(dashboard, { attributes: true, attributeFilter: ['hidden'] });
 
   const pageTitle = shell.querySelector<HTMLElement>('#grix-workspace-page-title');
+  const virtualPhoneRoot = shell.querySelector<HTMLElement>('#grix-virtual-phone-root');
+  const virtualPhonePage = virtualPhoneRoot?.closest<HTMLElement>('[data-page-panel="virtual-phones"]');
+  const phoneWorkspace = virtualPhonePage ? mountGrixVirtualPhoneWorkspace(virtualPhonePage) : null;
   const pages = [...shell.querySelectorAll<HTMLElement>('[data-page-panel]')];
   const navButtons = [...shell.querySelectorAll<HTMLButtonElement>('[data-page]')];
   const appsGrid = shell.querySelector<HTMLElement>('#grix-app-grid')!;
@@ -293,7 +316,7 @@ export function mountWorkspaceExperience(): void {
   const sessionFeedback = shell.querySelector<HTMLElement>('#grix-session-feedback')!;
   const fileInput = shell.querySelector<HTMLInputElement>('#grix-app-file-input')!;
 
-  let activePage = 'apps';
+  let activePage = 'virtual-phones';
   let apps: AppEntry[] = [];
   let groups: string[] = [];
   let assignments: Record<string, string> = {};
@@ -621,8 +644,10 @@ export function mountWorkspaceExperience(): void {
       item.setAttribute('aria-current', selected ? 'page' : 'false');
     }
     for (const panel of pages) panel.hidden = panel.dataset.pagePanel !== page;
-    const titles: Record<string, string> = { apps: 'Apps', sandbox: 'Device Sandbox', sessions: 'Session History' };
+    const titles: Record<string, string> = { apps: 'Apps', 'virtual-phones': 'Virtual Phones', sandbox: 'Device Sandbox', sessions: 'Session History', settings: 'Settings' };
     if (pageTitle) pageTitle.textContent = titles[page] || 'Workspace';
+    if (page === 'virtual-phones') phoneWorkspace?.refreshForAccount();
+    if (page === 'settings') void refreshSettingsStorage();
     if (dashboard?.hidden === false && page === 'apps') {
       void loadApps();
       void loadReadyDevices();
@@ -637,6 +662,10 @@ export function mountWorkspaceExperience(): void {
       void loadReadyDevices();
     } else if (activePage === 'sessions') {
       void loadSessions();
+    } else if (activePage === 'virtual-phones') {
+      phoneWorkspace?.refreshForAccount();
+    } else if (activePage === 'settings') {
+      void refreshSettingsStorage();
     }
   });
 
@@ -698,5 +727,6 @@ export function mountWorkspaceExperience(): void {
 
   loadLocalOrganization();
   renderGroupFilters();
-  switchPage('apps');
+  setupWorkspaceSettings();
+  switchPage('virtual-phones');
 }

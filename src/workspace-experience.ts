@@ -302,6 +302,7 @@ export function mountWorkspaceExperience(): void {
   const pageTitle = shell.querySelector<HTMLElement>('#grix-workspace-page-title');
   const virtualPhoneRoot = shell.querySelector<HTMLElement>('#grix-virtual-phone-root');
   const virtualPhonePage = virtualPhoneRoot?.closest<HTMLElement>('[data-page-panel="virtual-phones"]');
+  const settingsEmail = shell.querySelector<HTMLElement>('#grix-settings-email');
   const phoneWorkspace = virtualPhonePage ? mountGrixVirtualPhoneWorkspace(virtualPhonePage) : null;
   const pages = [...shell.querySelectorAll<HTMLElement>('[data-page-panel]')];
   const navButtons = [...shell.querySelectorAll<HTMLButtonElement>('[data-page]')];
@@ -771,6 +772,7 @@ export function mountWorkspaceExperience(): void {
   }
 
   window.addEventListener('grixdroid:workspace-ready', () => {
+    if (account && settingsEmail) settingsEmail.textContent = account.textContent || 'Account connected';
     if (activePage === 'apps') {
       void loadApps();
       void loadReadyDevices();

@@ -1,8 +1,8 @@
 # GRIXDroid
 
-**A browser-based Android device control workspace with a private ADB bridge and an experimental Rust/WebAssembly ARM lab.**
+**A cross-platform virtual-phone workspace in development, with a GRIX-native runtime as the primary path and staged Android app compatibility.**
 
-GRIXDroid can control a real Android phone or an already-running Android Emulator through its ADB bridge: screen mirroring, touch/navigation input, APK installation, app launching and logcat. Its separate Rust/WebAssembly ARM Lab includes a constrained Dalvik HLE experiment; that experiment is not a complete Android operating system or general APK emulator. GRIXDroid does not currently provide always-on public cloud devices.
+The product target is one GRIXDroid runtime shared by the web/PWA workspace and an Android client. GRIX-native apps will run inside isolated virtual phones without booting a guest Android system or requiring KVM. Android APK compatibility will be added in stages as a separate compatibility layer; universal APK support is not claimed. Today, the repository also includes a private ADB bridge, an experimental Rust/WebAssembly ARM/Dalvik lab and worker-backed Android test-device foundations. The existing ARM/Dalvik experiment is research code, not yet a complete phone runtime or general-purpose APK emulator.
 
 ## Current capabilities
 
@@ -106,7 +106,7 @@ The device catalogue includes real OEM phones hosted by Google's Developer Devic
 
 ## Android runtime provider strategy
 
-GRIXDroid will use the official Android Emulator as its first cloud-device provider for ordinary APK install, launch and compatibility testing. Cuttlefish is planned as a separate optional provider for AOSP and custom system-image engineering; it is not a drop-in AVD replacement and is not yet implemented or hosted. The browser Rust/WASM ARM Lab remains a separate research feature. See [Android runtime foundation](docs/ANDROID_RUNTIME_FOUNDATION.md) for the provider architecture, Cuttlefish prerequisites, free-first plan and current deployment boundaries.
+The primary product path is the GRIX-native runtime: a shared Rust core compiled to WebAssembly for the web/PWA and linked into a native Android client. It will manage virtual phones, app packages, lifecycle, permissions, storage and simulated device services without booting Android or relying on KVM. Android APK support is a separate staged compatibility project; the official Android Emulator remains an optional worker-backed test provider for apps that need genuine Android behaviour. Cuttlefish remains an optional future AOSP engineering provider, not a requirement for GRIX-native phones. See the [GRIXDroid runtime roadmap](docs/GRIXDROID_RUNTIME_ROADMAP.md) and [Android runtime foundation](docs/ANDROID_RUNTIME_FOUNDATION.md) for the architecture and current implementation boundaries.
 
 ## Run locally
 

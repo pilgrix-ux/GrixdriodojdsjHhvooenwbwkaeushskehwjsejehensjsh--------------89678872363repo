@@ -9,6 +9,9 @@ on:
       - "server/cloud-worker.mjs"
       - "server/cloud-worker.android-smoke.mjs"
       - "server/cloud-worker.test.mjs"
+      - "server/worker-doctor.mjs"
+      - "server/worker-doctor.test.mjs"
+      - "package.json"
       - ".env.worker.example"
   pull_request:
     paths:
@@ -16,6 +19,9 @@ on:
       - "server/cloud-worker.mjs"
       - "server/cloud-worker.android-smoke.mjs"
       - "server/cloud-worker.test.mjs"
+      - "server/worker-doctor.mjs"
+      - "server/worker-doctor.test.mjs"
+      - "package.json"
       - ".env.worker.example"
 
 permissions:
@@ -70,7 +76,7 @@ jobs:
         run: |
           node --check server/cloud-worker.mjs
           node --check server/cloud-worker.android-smoke.mjs
-          node --test server/cloud-worker.test.mjs
+          node --test server/cloud-worker.test.mjs server/worker-doctor.test.mjs
 
       - name: Set up Java for Maestro
         uses: actions/setup-java@v4

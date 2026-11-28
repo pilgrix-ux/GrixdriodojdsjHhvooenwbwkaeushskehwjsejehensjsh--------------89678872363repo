@@ -2,7 +2,7 @@
 
 **A cross-platform virtual-phone workspace in development, with a GRIX-native runtime as the primary path and staged Android app compatibility.**
 
-The product target is one GRIXDroid runtime shared by the web/PWA workspace and an Android client. GRIX-native apps will run inside isolated virtual phones without booting a guest Android system or requiring KVM. Android APK compatibility will be added in stages as a separate compatibility layer; universal APK support is not claimed. Today, the repository also includes a private ADB bridge, an experimental Rust/WebAssembly ARM/Dalvik lab and worker-backed Android test-device foundations. The existing ARM/Dalvik experiment is research code, not yet a complete phone runtime or general-purpose APK emulator.
+The first browser-native GRIX virtual phone is now implemented in the web workspace. It creates independent phone profiles with a GRIX home screen, Notes, Calculator, Clock, Files, Settings, a bundled app catalogue, optional Tasks and Web apps, and local per-phone data. These GRIX apps run directly in the browser without starting Android, a KVM-backed VM or an Android worker. This is an early built-in-app runtime, not yet a third-party .gapp marketplace or general Android APK emulator. The Android client and staged APK compatibility layer remain future implementation work. The repository also includes a private ADB bridge, an experimental Rust/WebAssembly ARM/Dalvik lab and worker-backed Android test-device foundations.
 
 ## Current capabilities
 
@@ -142,6 +142,7 @@ The production build compiles the Rust crate to WebAssembly, then runs TypeScrip
 - src/android/: APK/AXML/DEX parsing and constrained Dalvik HLE runtime
 - src/lib.rs: WebAssembly exports
 - src/main.ts, src/style.css: browser UI and rendering
+- src/grix-virtual-phones.ts, src/grix-virtual-phones.css: first-party GRIX browser phone runtime and UI
 - server/cloud-worker.mjs: persistent Android Emulator worker agent
 - server/physical-device-worker.mjs: verified one-handset Samsung/OPPO/Xiaomi worker
 - server/mediamtx-auth.mjs: owner and short-lived session lease checks for WebRTC playback

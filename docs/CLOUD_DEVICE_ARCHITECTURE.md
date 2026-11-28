@@ -104,8 +104,11 @@ The dedicated Supabase project is **Grix emulator**. Keep the following migratio
 7. `supabase/migrations/20261122002011_grixdroid_selectable_android_targets.sql`
 8. `supabase/migrations/20261122002238_grixdroid_capacity_aware_device_options.sql`
 9. `supabase/migrations/20261122003120_grixdroid_expanded_android_profiles.sql`
+10. `supabase/migrations/20261122004215_grixdroid_verified_oem_physical_targets.sql`
+11. `supabase/migrations/20261122004433_grixdroid_physical_worker_queue.sql`
+12. `supabase/migrations/20261128184819_grixdroid_display_resolution_actions.sql`
 
-The worker-queue migration adds service-role-only RPCs for heartbeat, atomic provisioning claims, lease renewal, completion/failure and device-state changes. The device-controls migration adds an owner-scoped command queue. The APK-install migration adds a private `grixdroid-apks` bucket (50 MB per APK), per-account folder policies, APK-install commands and a worker claim RPC that returns the owning user ID. The owner-read policy allows a signed-in user to inspect only their own APK objects. Worker RPCs remain service-role-only and are not callable by `anon` or `authenticated`.
+The worker-queue migration adds service-role-only RPCs for heartbeat, atomic provisioning claims, lease renewal, completion/failure and device-state changes. The device-controls migration adds an owner-scoped command queue. The APK-install migration adds a private `grixdroid-apks` bucket (50 MB per APK), per-account folder policies, APK-install commands and a worker claim RPC that returns the owning user ID. The owner-read policy allows a signed-in user to inspect only their own APK objects. Worker RPCs remain service-role-only and are not callable by `anon` or `authenticated`. The owner-queued `resolution` action accepts only `native`, `180p`, `360p`, `480p`, `720p`, `1080p` and `2k`; the worker maps these presets to fixed Android display sizes and rejects arbitrary dimensions.
 
 Do not apply these migrations to the unrelated Pilgrix Android or GRIX CODE projects. The dedicated GRIXDroid database is already configured. A persistent Android worker and an HTTPS WebRTC gateway still have to be enrolled for public live sessions.
 

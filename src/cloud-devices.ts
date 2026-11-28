@@ -184,6 +184,7 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     '      <section class="grix-appetize-settings" id="grix-cloud-session-settings">',
     '        <div class="grix-appetize-setting-row"><div><strong>Show Device Controls</strong><small>Power, navigation, rotation and device tools</small></div><div class="grix-appetize-show-hide"><button id="grix-cloud-controls-show" class="selected" type="button">Show</button><button id="grix-cloud-controls-hide" type="button">Hide</button></div></div>',
     '        <div class="grix-appetize-setting-row"><div><strong>Show Developer Tools</strong><small>Android version, screen, storage and stream details</small></div><div class="grix-appetize-show-hide"><button id="grix-cloud-devtools-show" type="button">Show</button><button id="grix-cloud-devtools-hide" class="selected" type="button">Hide</button></div></div>',
+    '        <div class="grix-appetize-setting-row grix-appetize-resolution-row"><div><strong>Display resolution</strong><small>Adjust Android screen size. 1080p and 2K use more worker resources and bandwidth.</small></div><select id="grix-cloud-resolution" aria-label="Android display resolution"><option value="" selected disabled>Choose resolution…</option><option value="native">Native device resolution</option><option value="180p">180p · Data saver</option><option value="360p">360p · Low</option><option value="480p">480p · Standard</option><option value="720p">720p · HD</option><option value="1080p">1080p · Full HD</option><option value="2k">2K · QHD</option></select></div>',
     '      </section>',
     '      <section class="grix-appetize-device-area">',
     '        <div class="grix-appetize-app-title"><span class="grix-appetize-app-checkbox"></span><strong id="grix-cloud-viewer-title">Android device preview</strong><span class="grix-appetize-app-version">v1.0</span></div>',
@@ -257,6 +258,8 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
   const viewerVideo = get<HTMLVideoElement>('#grix-cloud-viewer-video');
   const viewerTextForm = get<HTMLFormElement>('#grix-cloud-viewer-text-form');
   const viewerTextInput = get<HTMLInputElement>('#grix-cloud-viewer-text');
+  const resolutionSelect = get<HTMLSelectElement>('#grix-cloud-resolution');
+  let lastConfirmedResolutionPreset = '';
 
   let viewerPeer: RTCPeerConnection | null = null;
   let viewerResource: string | null = null;
@@ -345,7 +348,9 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     get<HTMLButtonElement>('#grix-cloud-devtools-show').classList.remove('selected');
     get<HTMLButtonElement>('#grix-cloud-devtools-hide').classList.add('selected');
     get<HTMLElement>('#grix-cloud-phone-wrap').style.setProperty('--device-scale', '1');
-    get<HTMLElement>('#grix-cloud-phone-wrap').style.setProperty('--device-ratio', '9 / 16');
+    resolutionSelect.value = '';
+    lastConfirmedResolutionPreset = '';
+    get<HTMLElement>('#grix-cloud-phone-wrap').style.setProperty('--device-ratio', '9 / 20');
     get<HTMLElement>('#grix-cloud-viewer-menu').setAttribute('aria-expanded', 'true');
     get<HTMLElement>('#grix-cloud-detail-device').textContent = 'Cloud Android · ' + device.name;
     get<HTMLElement>('#grix-cloud-detail-android').textContent = device.android_release ? 'Android ' + device.android_release : 'Not reported';
@@ -428,6 +433,35 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
       body: JSON.stringify({ device_id: viewerDeviceId, command }),
     });
     viewerInputStatus.textContent = 'Input queued for the Android worker.';
+  }
+
+  async function applyResolutionPreset(preset: string): Promise<void> {
+    if (!viewerDeviceId || !authSession) throw new Error('Open a signed-in Android device before changing its resolution.');
+    const label = preset === 'native' ? 'native resolution'
+      : preset === '2k' ? '2K QHD'
+      : preset === '1080p' ? '1080p Full HD'
+      : preset.toUpperCase();
+    viewerInputStatus.textContent = 'Applying ' + label + ' to the Android display…';
+    const queued = await restRequest<CloudDeviceAction[]>('/cloud_device_actions', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ device_id: viewerDeviceId, command: { type: 'resolution', preset } }),
+    });
+    const actionId = queued?.[0]?.id;
+    if (!actionId) throw new Error('The display change was not accepted by the device action queue.');
+    const deadline = Date.now() + 90_000;
+    while (Date.now() < deadline) {
+      const [action] = await restRequest<CloudDeviceAction[]>(
+        '/cloud_device_actions?id=eq.' + encodeURIComponent(actionId) + '&select=id,status,failure_reason',
+      );
+      if (action?.status === 'completed') {
+        viewerInputStatus.textContent = 'Android display changed to ' + label + '. Video clarity still depends on the worker and your connection.';
+        return;
+      }
+      if (action?.status === 'failed') throw new Error(action.failure_reason || 'The Android worker could not apply this display resolution.');
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 1200));
+    }
+    throw new Error('The display change is still queued. Refresh the device later to confirm it was applied.');
   }
 
   async function uploadAndInstallApk(file: File): Promise<void> {
@@ -1053,6 +1087,20 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
   get<HTMLButtonElement>('#grix-cloud-controls-hide').addEventListener('click', () => setShowHide('grix-cloud-controls-show', 'grix-cloud-controls-hide', 'grix-cloud-device-controls', false));
   get<HTMLButtonElement>('#grix-cloud-devtools-show').addEventListener('click', () => setShowHide('grix-cloud-devtools-show', 'grix-cloud-devtools-hide', 'grix-cloud-devtools', true));
   get<HTMLButtonElement>('#grix-cloud-devtools-hide').addEventListener('click', () => setShowHide('grix-cloud-devtools-show', 'grix-cloud-devtools-hide', 'grix-cloud-devtools', false));
+  resolutionSelect.addEventListener('change', () => {
+    const preset = resolutionSelect.value;
+    if (!preset) return;
+    const previous = lastConfirmedResolutionPreset;
+    resolutionSelect.disabled = true;
+    void applyResolutionPreset(preset).then(() => {
+      lastConfirmedResolutionPreset = preset;
+    }).catch((error) => {
+      resolutionSelect.value = previous;
+      viewerInputStatus.textContent = userFacingError(error, 'The Android display resolution could not be changed.');
+    }).finally(() => {
+      resolutionSelect.disabled = false;
+    });
+  });
   get<HTMLButtonElement>('#grix-cloud-viewer-menu').addEventListener('click', () => {
     const settings = get<HTMLElement>('#grix-cloud-session-settings');
     settings.hidden = !settings.hidden;
@@ -1128,7 +1176,7 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
   get<HTMLButtonElement>('#grix-cloud-action-rotate').addEventListener('click', () => {
     screenOrientation = screenOrientation === 'portrait' ? 'landscape' : 'portrait';
     void sendViewerCommand({ type: 'rotate', orientation: screenOrientation }).then(() => {
-      get<HTMLElement>('#grix-cloud-phone-wrap').style.setProperty('--device-ratio', screenOrientation === 'portrait' ? '9 / 16' : '16 / 9');
+      get<HTMLElement>('#grix-cloud-phone-wrap').style.setProperty('--device-ratio', screenOrientation === 'portrait' ? '9 / 20' : '20 / 9');
       viewerInputStatus.textContent = 'Android display rotated to ' + screenOrientation + '.';
     }).catch((error) => {
       screenOrientation = screenOrientation === 'portrait' ? 'landscape' : 'portrait';

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import os from 'node:os';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { androidVersionForApiLevel, getWorkerConfig, parseResolution, parseSystemImagePackage, resolveAvdManagerPath, validateAction } from './cloud-worker.mjs';
+import { androidVersionForApiLevel, getWorkerConfig, parseAvdSystemImagePath, parseResolution, parseSystemImagePackage, profileSettings, resolveAvdManagerPath, validateAction } from './cloud-worker.mjs';
 
 test('normalizes tap coordinates without accepting values outside the screen', () => {
   assert.deepEqual(validateAction({ type: 'tap', x: 0.5, y: 0.25 }), { type: 'tap', x: 0.5, y: 0.25 });
@@ -63,6 +63,32 @@ test('text action rejects shell metacharacters and escapes spaces for Android in
   assert.deepEqual(validateAction({ type: 'text', text: 'hello world_1' }), { type: 'text', text: 'hello%sworld_1' });
   assert.throws(() => validateAction({ type: 'text', text: 'hello; reboot' }), /basic letters/);
   assert.throws(() => validateAction({ type: 'text', text: '' }), /basic letters/);
+});
+
+test('allows only the supported Android display quality presets', () => {
+  assert.deepEqual(validateAction({ type: 'resolution', preset: '180p' }), { type: 'resolution', preset: '180p', width: 180, height: 400 });
+  assert.deepEqual(validateAction({ type: 'resolution', preset: '360p' }), { type: 'resolution', preset: '360p', width: 360, height: 800 });
+  assert.deepEqual(validateAction({ type: 'resolution', preset: '480p' }), { type: 'resolution', preset: '480p', width: 480, height: 1067 });
+  assert.deepEqual(validateAction({ type: 'resolution', preset: '720p' }), { type: 'resolution', preset: '720p', width: 720, height: 1600 });
+  assert.deepEqual(validateAction({ type: 'resolution', preset: '1080p' }), { type: 'resolution', preset: '1080p', width: 1080, height: 2400 });
+  assert.deepEqual(validateAction({ type: 'resolution', preset: '2k' }), { type: 'resolution', preset: '2k', width: 1440, height: 3200 });
+  assert.deepEqual(validateAction({ type: 'resolution', preset: 'native' }), { type: 'resolution', preset: 'native' });
+  assert.throws(() => validateAction({ type: 'resolution', preset: '4k' }), /Supported display quality presets/);
+});
+
+test('parses Android AVD image paths with whitespace and Windows separators', () => {
+  const newline = String.fromCharCode(10);
+  const backslash = String.fromCharCode(92);
+  const relativePath = ['system-images', 'android-35', 'google_apis_playstore', 'x86_64'].join('/');
+  const windowsPath = ['C:', 'Android', 'Sdk', 'system-images', 'android-35', 'google_apis_playstore', 'x86_64'].join(backslash);
+  assert.equal(parseAvdSystemImagePath('AvdId = pixel_7' + newline + 'image.sysdir.1 = ' + relativePath + '/' + newline), relativePath);
+  assert.equal(parseAvdSystemImagePath('image.sysdir.1=' + windowsPath + backslash), windowsPath.split(backslash).join('/'));
+  assert.equal(parseAvdSystemImagePath('AvdId = broken' + newline), '');
+});
+
+test('new Android devices use the 720p portrait resolution preset', () => {
+  assert.equal(profileSettings('compact').resolution, '720x1600');
+  assert.equal(profileSettings('standard').resolution, '720x1600');
 });
 
 test('reads the final active display resolution from adb output', () => {

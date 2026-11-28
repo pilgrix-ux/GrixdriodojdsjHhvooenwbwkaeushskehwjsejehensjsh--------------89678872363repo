@@ -636,6 +636,120 @@ export function mountWorkspaceExperience(): void {
     }
   }
 
+  type LocalWorkspacePreferences = {
+    theme: 'system' | 'light' | 'dark';
+    defaultPhoneProfile: 'standard' | 'compact';
+    reduceMotion: boolean;
+  };
+
+  const settingsTheme = shell.querySelector<HTMLSelectElement>('#grix-settings-theme')!;
+  const settingsPhoneProfile = shell.querySelector<HTMLSelectElement>('#grix-settings-phone-profile')!;
+  const settingsReduceMotion = shell.querySelector<HTMLInputElement>('#grix-settings-reduce-motion')!;
+  const settingsPhoneStorage = shell.querySelector<HTMLElement>('#grix-settings-phone-storage')!;
+  const settingsBrowserStorage = shell.querySelector<HTMLElement>('#grix-settings-browser-storage')!;
+  const settingsResetPhones = shell.querySelector<HTMLButtonElement>('#grix-settings-reset-phones')!;
+
+  function currentWorkspaceUserId(): string {
+    try {
+      const stored = JSON.parse(localStorage.getItem(SESSION_KEY) || '{}') as { user_id?: unknown };
+      return typeof stored.user_id === 'string' && stored.user_id ? stored.user_id : 'local';
+    } catch {
+      return 'local';
+    }
+  }
+
+  function preferencesKey(): string {
+    return 'grixdroid.workspace-settings.v1:' + currentWorkspaceUserId();
+  }
+
+  function readWorkspacePreferences(): LocalWorkspacePreferences {
+    const defaults: LocalWorkspacePreferences = { theme: 'system', defaultPhoneProfile: 'standard', reduceMotion: false };
+    try {
+      const saved = JSON.parse(localStorage.getItem(preferencesKey()) || '{}') as Partial<LocalWorkspacePreferences>;
+      return {
+        theme: saved.theme === 'dark' || saved.theme === 'light' ? saved.theme : 'system',
+        defaultPhoneProfile: saved.defaultPhoneProfile === 'compact' ? 'compact' : 'standard',
+        reduceMotion: saved.reduceMotion === true,
+      };
+    } catch {
+      return defaults;
+    }
+  }
+
+  let workspacePreferences = readWorkspacePreferences();
+
+  function saveWorkspacePreferences(): void {
+    try {
+      localStorage.setItem(preferencesKey(), JSON.stringify(workspacePreferences));
+    } catch {
+      // Keep the current selection in this page even if persistent storage is unavailable.
+    }
+  }
+
+  function applyWorkspacePreferences(): void {
+    shell.dataset.theme = workspacePreferences.theme;
+    shell.dataset.motion = workspacePreferences.reduceMotion ? 'reduced' : 'normal';
+  }
+
+  function setupWorkspaceSettings(): void {
+    settingsTheme.value = workspacePreferences.theme;
+    settingsPhoneProfile.value = workspacePreferences.defaultPhoneProfile;
+    settingsReduceMotion.checked = workspacePreferences.reduceMotion;
+    applyWorkspacePreferences();
+
+    settingsTheme.addEventListener('change', () => {
+      workspacePreferences.theme = settingsTheme.value === 'dark' || settingsTheme.value === 'light'
+        ? settingsTheme.value
+        : 'system';
+      saveWorkspacePreferences();
+      applyWorkspacePreferences();
+    });
+    settingsPhoneProfile.addEventListener('change', () => {
+      workspacePreferences.defaultPhoneProfile = settingsPhoneProfile.value === 'compact' ? 'compact' : 'standard';
+      saveWorkspacePreferences();
+    });
+    settingsReduceMotion.addEventListener('change', () => {
+      workspacePreferences.reduceMotion = settingsReduceMotion.checked;
+      saveWorkspacePreferences();
+      applyWorkspacePreferences();
+    });
+    settingsResetPhones.addEventListener('click', async () => {
+      if (!phoneWorkspace) return;
+      const confirmed = window.confirm('Reset all GRIX virtual phones for this account in this browser? Their notes, tasks and saved files will be removed. Cloud Android devices and your APK library will not be affected.');
+      if (!confirmed) return;
+      settingsResetPhones.disabled = true;
+      settingsResetPhones.textContent = 'Resetting…';
+      try {
+        await phoneWorkspace.resetForCurrentAccount();
+        await refreshSettingsStorage();
+        settingsResetPhones.textContent = 'Virtual phone data reset';
+      } catch (error) {
+        settingsBrowserStorage.textContent = error instanceof Error ? error.message : 'Could not reset phone storage.';
+        settingsResetPhones.textContent = 'Try again';
+      } finally {
+        settingsResetPhones.disabled = false;
+      }
+    });
+  }
+
+  async function refreshSettingsStorage(): Promise<void> {
+    settingsPhoneStorage.textContent = formatBytes(phoneWorkspace?.estimateLocalDataBytes() || 0);
+    if (!navigator.storage?.estimate) {
+      settingsBrowserStorage.textContent = 'Not available in this browser';
+      return;
+    }
+    try {
+      const estimate = await navigator.storage.estimate();
+      const usage = Number(estimate.usage) || 0;
+      const quota = Number(estimate.quota) || 0;
+      settingsBrowserStorage.textContent = quota
+        ? formatBytes(usage) + ' used of ' + formatBytes(quota)
+        : formatBytes(usage) + ' used';
+    } catch {
+      settingsBrowserStorage.textContent = 'Could not read browser storage';
+    }
+  }
+
   function switchPage(page: string): void {
     activePage = page;
     for (const item of navButtons) {

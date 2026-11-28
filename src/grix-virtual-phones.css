@@ -1,0 +1,200 @@
+/* GRIXDroid first-party virtual phone runtime */
+.grix-vphone-intro {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+.grix-vphone-intro h2 { margin: .2rem 0 .4rem; color: #17213a; font-size: clamp(1.5rem, 3vw, 2rem); letter-spacing: -.045em; }
+.grix-vphone-intro p { max-width: 680px; margin: 0; color: #78849a; font-size: .82rem; line-height: 1.6; }
+.grix-vphone-eyebrow { color: #7968d9; font-size: .59rem; font-weight: 850; letter-spacing: .14em; }
+.grix-vphone-intro-actions { display: flex; align-items: center; gap: .75rem; flex: 0 0 auto; }
+.grix-vphone-runtime-status {
+  display: inline-flex; align-items: center; gap: .45rem; color: #3a8062;
+  padding: .48rem .68rem; border: 1px solid #d7eee3; border-radius: 999px;
+  background: #f4fbf7; font-size: .66rem; font-weight: 750; white-space: nowrap;
+}
+.grix-vphone-runtime-status i, .grix-vphone-stage-footer i {
+  width: 7px; height: 7px; border-radius: 50%; background: #36b37e;
+  box-shadow: 0 0 0 3px rgba(54,179,126,.12);
+}
+.grix-vphone-workspace { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 1rem; align-items: stretch; }
+.grix-vphone-stage, .grix-vphone-manager {
+  min-width: 0; border: 1px solid #e5e9f1; border-radius: 16px; background: #fff;
+  box-shadow: 0 4px 18px rgba(23,33,58,.035);
+}
+.grix-vphone-stage { display: flex; flex-direction: column; min-height: 730px; padding: 1rem; }
+.grix-vphone-stage-header { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .25rem .25rem .9rem; }
+.grix-vphone-stage-header > div:first-child { display: grid; gap: .25rem; min-width: 0; }
+.grix-vphone-stage-header strong { color: #202b42; font-size: .9rem; }
+.grix-vphone-stage-header span { color: #8d98a9; font-size: .66rem; }
+.grix-vphone-stage-actions { display: flex; gap: .4rem; }
+.grix-vphone-icon-button {
+  display: grid; width: 35px; height: 35px; place-items: center; border: 1px solid #e5e8ef;
+  border-radius: 9px; background: #fff; color: #59667d; font-size: 1.15rem; cursor: pointer;
+}
+.grix-vphone-icon-button:hover { border-color: #cfc8fb; background: #f6f4ff; color: #5945ca; }
+.grix-vphone-device-area {
+  flex: 1; display: grid; place-items: center; min-height: 600px; padding: 1.25rem;
+  overflow: hidden; border: 1px solid #252b3d; border-radius: 12px;
+  background: radial-gradient(ellipse at 50% 20%, #303d67 0%, #1d2949 45%, #121a2d 100%);
+}
+.grix-vphone-frame {
+  position: relative; width: clamp(255px, 27vw, 326px); max-width: 100%;
+  padding: 9px; border: 1px solid #596078; border-radius: 38px; background: #080b13;
+  box-shadow: 0 28px 65px rgba(0,0,0,.44), inset 0 0 0 1px rgba(255,255,255,.04);
+  transition: width .2s ease, transform .2s ease;
+}
+.grix-vphone-frame.compact { width: clamp(235px, 24vw, 292px); }
+.grix-vphone-frame.landscape { width: min(590px, 100%); }
+.grix-vphone-speaker {
+  position: absolute; z-index: 2; top: 7px; left: 50%; width: 54px; height: 5px;
+  border-radius: 99px; background: #242a38; transform: translateX(-50%);
+}
+.grix-vphone-screen {
+  display: grid; grid-template-rows: 29px minmax(0, 1fr) 19px;
+  width: 100%; aspect-ratio: 360 / 800; overflow: hidden; border-radius: 29px;
+  background: #f7f7fc; color: #1c2740; isolation: isolate;
+}
+.grix-vphone-frame.landscape .grix-vphone-screen { aspect-ratio: 800 / 360; }
+.grix-vphone-status {
+  display: flex; justify-content: space-between; align-items: center; padding: 0 15px;
+  background: #f7f7fc; color: #263149; font-size: 9px; font-weight: 800;
+}
+.grix-vphone-status-right { color: #56627a; font-size: 8px; }
+.grix-vphone-screen-body { min-height: 0; overflow: hidden; }
+.grix-vphone-home {
+  display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 22px 16px 14px;
+  color: #fff; overflow: auto;
+}
+.grix-vphone-home.wallpaper-aurora { background: radial-gradient(circle at 12% 15%, rgba(113,206,197,.66), transparent 36%), radial-gradient(circle at 90% 70%, rgba(120,91,215,.8), transparent 42%), linear-gradient(145deg,#172f55,#273b73 55%,#182449); }
+.grix-vphone-home.wallpaper-sunset { background: radial-gradient(circle at 80% 20%, rgba(255,207,143,.8), transparent 32%), linear-gradient(155deg,#783c66,#d26b65 58%,#37345f); }
+.grix-vphone-home.wallpaper-midnight { background: radial-gradient(circle at 70% 25%, rgba(98,113,175,.5), transparent 34%), linear-gradient(150deg,#0c1426,#1a2440 60%,#0d1425); }
+.grix-vphone-home-greeting { display: grid; gap: 6px; min-height: 118px; align-content: start; }
+.grix-vphone-home-kicker { color: rgba(255,255,255,.65); font-size: 8px; font-weight: 850; letter-spacing: .15em; }
+.grix-vphone-home-date { font-size: 14px; font-weight: 700; }
+.grix-vphone-home-clock { margin-top: 2px; font-size: 37px; font-weight: 300; letter-spacing: -.07em; line-height: 1; }
+.grix-vphone-app-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 17px 10px; margin-top: auto; padding: 10px 0 20px; }
+.grix-vphone-app-icon {
+  display: grid; justify-items: center; gap: 6px; min-width: 0; padding: 0; border: 0;
+  background: transparent; color: #fff; cursor: pointer;
+}
+.grix-vphone-app-glyph, .grix-vphone-store-icon {
+  display: grid; width: 43px; height: 43px; place-items: center; border-radius: 13px;
+  background: rgba(255,255,255,.94); color: #453b7f; box-shadow: 0 5px 14px rgba(0,0,0,.14);
+  font-size: 20px; font-weight: 850;
+}
+.grix-vphone-app-glyph.app-notes { color: #b26b20; }
+.grix-vphone-app-glyph.app-calculator { color: #5267c5; }
+.grix-vphone-app-glyph.app-clock { color: #2f8a85; }
+.grix-vphone-app-glyph.app-files { color: #367da1; }
+.grix-vphone-app-glyph.app-store { color: #694dd0; }
+.grix-vphone-app-glyph.app-settings { color: #596478; }
+.grix-vphone-app-glyph.app-tasks { color: #29956a; }
+.grix-vphone-app-glyph.app-web { color: #387cbb; }
+.grix-vphone-app-label { max-width: 82px; overflow: hidden; color: rgba(255,255,255,.94); font-size: 8px; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 4px rgba(0,0,0,.25); }
+.grix-vphone-app-body { display: flex; flex-direction: column; height: 100%; background: #f7f8fc; }
+.grix-vphone-app-header {
+  display: flex; align-items: center; gap: 10px; flex: 0 0 48px; padding: 0 12px;
+  border-bottom: 1px solid #e9ecf3; background: #fff; color: #263149;
+}
+.grix-vphone-app-header strong { flex: 1; font-size: 12px; }
+.grix-vphone-app-header-mark { display: grid; width: 23px; height: 23px; place-items: center; border-radius: 7px; background: #6246ea; color: #fff; font-size: 11px; font-weight: 900; }
+.grix-vphone-back { width: 26px; height: 28px; border: 0; background: transparent; color: #6c61b3; font-size: 28px; line-height: 1; cursor: pointer; }
+.grix-vphone-app-content { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 10px; padding: 13px 12px; overflow: auto; }
+.grix-vphone-app-caption { margin: 0 0 3px; color: #7e899e; font-size: 9px; line-height: 1.5; }
+.grix-vphone-inline-hint { color: #9aa3b2; font-size: 8px; line-height: 1.45; }
+.grix-vphone-notes { flex: 1; min-height: 170px; width: 100%; resize: none; padding: 12px; border: 1px solid #e4e8f0; border-radius: 11px; outline: none; background: #fff; color: #263149; font: 11px/1.65 ui-sans-serif,system-ui,sans-serif; }
+.grix-vphone-notes:focus, .grix-vphone-field:focus { border-color: #9c8bf0; box-shadow: 0 0 0 3px rgba(98,70,234,.1); outline: none; }
+.grix-vphone-calculator-display {
+  display: flex; align-items: flex-end; justify-content: flex-end; min-height: 78px;
+  padding: 12px; overflow-wrap: anywhere; border-radius: 11px; background: #202b45;
+  color: #fff; font-size: 25px; font-weight: 550; text-align: right;
+}
+.grix-vphone-calculator-keys { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 7px; }
+.grix-vphone-calc-key {
+  min-height: 43px; border: 1px solid #e7eaf1; border-radius: 9px; background: #fff;
+  color: #36435a; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.grix-vphone-calc-key.operator { border-color: #e3defe; background: #f0edff; color: #5b46cf; }
+.grix-vphone-calc-key.utility { background: #edf0f5; color: #69758a; }
+.grix-vphone-clock-face { margin-top: 30px; color: #27344c; font-size: 31px; font-weight: 350; letter-spacing: -.06em; text-align: center; }
+.grix-vphone-clock-date, .grix-vphone-clock-zone { color: #7d899e; font-size: 9px; text-align: center; }
+.grix-vphone-files-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: #606d83; font-size: 10px; font-weight: 700; }
+.grix-vphone-small-button { min-height: 31px; padding: 6px 10px; border: 1px solid #ddd8fb; border-radius: 8px; background: #f4f1ff; color: #5946c3; font-size: 9px; font-weight: 800; cursor: pointer; }
+.grix-vphone-small-button:disabled { opacity: .55; cursor: default; }
+.grix-vphone-file-list, .grix-vphone-store-list, .grix-vphone-task-list { display: grid; gap: 7px; }
+.grix-vphone-file-row, .grix-vphone-store-item, .grix-vphone-task-row {
+  display: flex; align-items: center; gap: 8px; min-width: 0; padding: 9px;
+  border: 1px solid #e8ebf1; border-radius: 9px; background: #fff;
+}
+.grix-vphone-file-info, .grix-vphone-store-info { display: grid; flex: 1; gap: 3px; min-width: 0; }
+.grix-vphone-file-info strong, .grix-vphone-store-info strong { overflow: hidden; color: #39465d; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.grix-vphone-file-info small, .grix-vphone-store-info small, .grix-vphone-store-info em { color: #8994a7; font-size: 8px; font-style: normal; line-height: 1.4; }
+.grix-vphone-file-actions { display: flex; gap: 4px; }
+.grix-vphone-file-action { width: 26px; height: 26px; border: 1px solid #e6e9f0; border-radius: 7px; background: #fff; color: #66738b; cursor: pointer; }
+.grix-vphone-file-action.danger { color: #b65e5e; }
+.grix-vphone-empty-state { padding: 18px 12px; border: 1px dashed #dfe4ec; border-radius: 10px; color: #8d98a9; font-size: 9px; line-height: 1.5; text-align: center; }
+.grix-vphone-store-icon { flex: 0 0 36px; width: 36px; height: 36px; border-radius: 10px; background: #f0edff; font-size: 17px; box-shadow: none; }
+.grix-vphone-store-item .grix-vphone-store-info { flex: 1; }
+.grix-vphone-small-button.installed { border-color: #dcefe5; background: #f3fbf6; color: #418262; }
+.grix-vphone-field-label { display: grid; gap: 5px; color: #6e7a91; font-size: 9px; font-weight: 750; }
+.grix-vphone-field { width: 100%; min-width: 0; min-height: 36px; padding: 8px 9px; border: 1px solid #e0e5ed; border-radius: 8px; background: #fff; color: #2f3b52; font-size: 10px; }
+.grix-vphone-wallpaper-options { display: flex; gap: 9px; }
+.grix-vphone-wallpaper-choice { width: 43px; height: 43px; border: 3px solid #fff; border-radius: 12px; box-shadow: 0 0 0 1px #e0e5ed; cursor: pointer; }
+.grix-vphone-wallpaper-choice.wallpaper-aurora { background: linear-gradient(145deg,#172f55,#367b91,#6749a5); }
+.grix-vphone-wallpaper-choice.wallpaper-sunset { background: linear-gradient(145deg,#783c66,#d26b65,#e6ad70); }
+.grix-vphone-wallpaper-choice.wallpaper-midnight { background: linear-gradient(145deg,#0c1426,#1a2440,#52628f); }
+.grix-vphone-wallpaper-choice.selected { box-shadow: 0 0 0 2px #735fe0; }
+.grix-vphone-task-form, .grix-vphone-web-form { display: flex; gap: 6px; }
+.grix-vphone-task-form .grix-vphone-field, .grix-vphone-web-form .grix-vphone-field { flex: 1; }
+.grix-vphone-task-row { padding: 8px; }
+.grix-vphone-task-row input { accent-color: #654fe0; }
+.grix-vphone-task-row span { flex: 1; min-width: 0; color: #47536a; font-size: 9px; overflow-wrap: anywhere; }
+.grix-vphone-task-row.done span { color: #9aa3b1; text-decoration: line-through; }
+.grix-vphone-task-remove { border: 0; background: transparent; color: #b36a6a; font-size: 16px; cursor: pointer; }
+.grix-vphone-error { margin: 0; color: #b34e4e; font-size: 9px; line-height: 1.45; }
+.grix-vphone-home-bar { justify-self: center; align-self: center; width: 72px; height: 4px; border: 0; border-radius: 99px; background: rgba(28,39,60,.4); cursor: pointer; }
+.grix-vphone-home:has(.grix-vphone-app-grid) + .grix-vphone-home-bar { background: rgba(255,255,255,.72); }
+.grix-vphone-stage-footer { display: flex; justify-content: space-between; gap: 8px; padding: .8rem .25rem .1rem; color: #8994a7; font-size: .63rem; }
+.grix-vphone-stage-footer span:first-child { display: inline-flex; align-items: center; gap: .45rem; }
+.grix-vphone-stage-footer i { width: 6px; height: 6px; }
+.grix-vphone-manager { padding: 1.1rem; }
+.grix-vphone-manager-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 1rem; }
+.grix-vphone-manager-head h3 { margin: .2rem 0 0; color: #202b42; font-size: 1rem; }
+.grix-vphone-manager-head > span { color: #8d98a9; font-size: .65rem; }
+.grix-vphone-list { display: grid; gap: 8px; }
+.grix-vphone-list-item {
+  display: flex; align-items: center; gap: 9px; min-width: 0; width: 100%; padding: 10px;
+  border: 1px solid #e7eaf1; border-radius: 10px; background: #fff; text-align: left; cursor: pointer;
+}
+.grix-vphone-list-item.active { border-color: #cfc7fc; background: #f6f4ff; box-shadow: 0 0 0 2px rgba(98,70,234,.06); }
+.grix-vphone-list-icon { display: grid; flex: 0 0 34px; width: 34px; height: 34px; place-items: center; border-radius: 10px; background: #202a44; color: #fff; font-size: 15px; font-weight: 900; }
+.grix-vphone-list-details { display: grid; flex: 1; min-width: 0; gap: 3px; }
+.grix-vphone-list-details strong { overflow: hidden; color: #37445b; font-size: .74rem; text-overflow: ellipsis; white-space: nowrap; }
+.grix-vphone-list-details small { color: #929bad; font-size: .62rem; }
+.grix-vphone-list-state { color: #7b6acb; font-size: .52rem; font-weight: 850; letter-spacing: .08em; }
+.grix-vphone-manager-note { display: flex; gap: 9px; margin-top: 1.15rem; padding: 11px; border: 1px solid #e6eaf2; border-radius: 10px; background: #fafbfe; }
+.grix-vphone-manager-note-icon { color: #7562d2; font-size: 16px; }
+.grix-vphone-manager-note strong { color: #59667e; font-size: .68rem; }
+.grix-vphone-manager-note p { margin: 4px 0 0; color: #8a95a6; font-size: .63rem; line-height: 1.5; }
+.grix-vphone-compat-note { border-color: #eee7d9; background: #fffcf6; }
+.grix-vphone-compat-note .grix-vphone-manager-note-icon { color: #a17c3d; }
+@media (max-width: 1000px) {
+  .grix-vphone-workspace { grid-template-columns: minmax(0,1fr); }
+  .grix-vphone-manager { order: 2; }
+  .grix-vphone-stage { min-height: 680px; }
+  .grix-vphone-device-area { min-height: 570px; }
+  .grix-vphone-frame { width: clamp(250px, 33vw, 320px); }
+}
+@media (max-width: 600px) {
+  .grix-vphone-intro { align-items: stretch; flex-direction: column; }
+  .grix-vphone-intro-actions { flex-wrap: wrap; }
+  .grix-vphone-stage { min-height: 0; padding: .75rem; }
+  .grix-vphone-device-area { min-height: 560px; padding: .75rem; }
+  .grix-vphone-frame { width: min(285px, 88vw); }
+  .grix-vphone-frame.compact { width: min(258px, 82vw); }
+  .grix-vphone-stage-footer { flex-wrap: wrap; font-size: .58rem; }
+  .grix-vphone-manager { padding: .9rem; }
+}

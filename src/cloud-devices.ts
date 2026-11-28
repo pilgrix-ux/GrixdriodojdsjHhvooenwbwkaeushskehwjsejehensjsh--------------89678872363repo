@@ -284,7 +284,7 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     status.textContent = authSession ? 'ACCOUNT CONNECTED' : configured ? 'SIGN IN REQUIRED' : 'SIGN-IN UNAVAILABLE';
     status.classList.toggle('connected', Boolean(authSession));
     const accountEmail = email || authSession?.email;
-    accountLabel.textContent = accountEmail ? 'Signed in as ' + accountEmail : 'Signed in';
+    accountLabel.textContent = accountEmail || 'Account connected';
   }
 
   async function waitForIceGathering(peer: RTCPeerConnection): Promise<void> {
@@ -756,7 +756,6 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
       await loadDeviceOptions();
       await reload();
       window.dispatchEvent(new CustomEvent('grixdroid:workspace-ready'));
-      setNotice('You are signed in with Google. Your private workspace is ready.', 'success');
     } catch {
       authSession = null;
       try { localStorage.removeItem(SESSION_STORAGE_KEY); } catch { /* Ignore unavailable storage. */ }
@@ -1257,7 +1256,6 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
       await loadDeviceOptions();
       await reload();
       window.dispatchEvent(new CustomEvent('grixdroid:workspace-ready'));
-      setNotice('Your private workspace is ready.', 'success');
     } catch {
       setNotice('Your session could not be restored. Please sign in again.', 'error');
       authSession = null;

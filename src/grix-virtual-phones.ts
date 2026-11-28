@@ -726,6 +726,7 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
     selectedProfile.textContent = 'GRIX OS · ' + (phone.displayProfile === 'compact' ? 'Compact display' : 'Standard display');
     frame.classList.toggle('landscape', orientation === 'landscape');
     frame.classList.toggle('compact', phone.displayProfile === 'compact');
+    screen.classList.toggle('home-active', !activeApp);
     screen.replaceChildren(statusBar());
     const body = element('div', 'grix-vphone-screen-body');
     if (!activeApp) {

@@ -751,6 +751,21 @@
   color: #9aa1ac;
   font-size: .65rem;
 }
+.grix-appetize-resolution-row select {
+  box-sizing: border-box;
+  width: min(100%, 220px);
+  min-height: 40px;
+  padding: .5rem .7rem;
+  border: 1px solid #d2d7e1;
+  border-radius: 7px;
+  background: #fff;
+  color: #263147;
+  font: 650 .76rem/1.2 ui-sans-serif, system-ui, sans-serif;
+}
+.grix-appetize-resolution-row select:focus-visible {
+  outline: 2px solid #8b5cf6;
+  outline-offset: 2px;
+}
 .grix-appetize-show-hide {
   display: inline-flex;
   padding: 3px;

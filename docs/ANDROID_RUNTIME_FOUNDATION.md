@@ -2,9 +2,9 @@
 
 ## Decision
 
-Use the official Android Emulator as the first supported cloud-device runtime. Keep the browser-based Rust/WebAssembly ARM/Dalvik lab as a separate research tool. Treat Cuttlefish as a later, optional provider for Android platform/system-image engineering.
+Use the GRIX-native runtime as the primary virtual-phone path. It must run GRIX app packages in the web/PWA through WebAssembly and in the Android client through the same shared Rust core, without booting a guest Android system or requiring KVM. Keep Android APK compatibility as a separate, incremental compatibility layer. The official Android Emulator remains an optional worker-backed provider for compatibility tests and apps that need genuine Android framework behaviour. Cuttlefish remains a later, optional provider for AOSP/system-image engineering.
 
-This is an incremental integration plan, not a claim that Cuttlefish or a public cloud fleet is already deployed.
+This document describes the Android compatibility-provider lane, not the primary GRIX-native runtime. The GRIX-native runtime is still a planned product layer; the existing Rust/WebAssembly ARM/Dalvik lab is research code and is not yet a full phone runtime or general APK emulator.
 
 ## Why this order
 

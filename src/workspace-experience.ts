@@ -144,7 +144,6 @@ export function mountWorkspaceExperience(): void {
   if (!root || !dashboard) return;
 
   const toolbar = dashboard.querySelector<HTMLElement>('.grix-cloud-toolbar');
-  const account = toolbar?.querySelector<HTMLElement>('#grix-cloud-account');
   const signOut = toolbar?.querySelector<HTMLButtonElement>('#grix-cloud-signout');
   const refresh = toolbar?.querySelector<HTMLButtonElement>('#grix-cloud-refresh');
   const sectionHeadings = dashboard.querySelectorAll<HTMLElement>('.grix-cloud-section-heading');
@@ -160,19 +159,21 @@ export function mountWorkspaceExperience(): void {
   const shell = create('div', 'grix-workspace-shell');
   shell.innerHTML = [
     '<aside class="grix-workspace-sidebar" aria-label="Workspace navigation">',
-    '  <div class="grix-workspace-side-brand"><span class="grix-workspace-mark">G</span><span><strong>Grixdriod</strong><small>ANDROID WORKSPACE</small></span></div>',
+    '  <div class="grix-workspace-side-brand"><span class="grix-workspace-mark">G</span><span><strong>GRIXDroid</strong><small>VIRTUAL PHONE WORKSPACE</small></span></div>',
     '  <div class="grix-workspace-side-label">WORKSPACE</div>',
     '  <nav class="grix-workspace-nav">',
     '    <button class="grix-workspace-nav-item active" type="button" data-page="apps"><span class="grix-workspace-nav-icon">▦</span><span>Apps</span></button>',
     '    <button class="grix-workspace-nav-item" type="button" data-page="sandbox"><span class="grix-workspace-nav-icon">▣</span><span>Device Sandbox</span></button>',
     '    <button class="grix-workspace-nav-item" type="button" data-page="sessions"><span class="grix-workspace-nav-icon">◷</span><span>Session History</span></button>',
     '  </nav>',
-    '  <div class="grix-workspace-side-note"><span class="grix-workspace-side-dot"></span><span>Private workspace</span></div>',
+    '  <div class="grix-workspace-side-footer">',
+    '    <div class="grix-workspace-side-note"><span class="grix-workspace-side-dot"></span><span>Private workspace</span></div>',
+    '  </div>',
     '</aside>',
     '<main class="grix-workspace-main">',
     '  <header class="grix-workspace-topbar">',
-    '    <div><span class="grix-workspace-breadcrumb">GRIXDRIOD <i>/</i> WORKSPACE</span><h1 id="grix-workspace-page-title">Apps</h1></div>',
-    '    <div class="grix-workspace-account" id="grix-workspace-account"></div>',
+    '    <div><span class="grix-workspace-breadcrumb">GRIXDROID <i>/</i> WORKSPACE</span><h1 id="grix-workspace-page-title">Apps</h1></div>',
+
     '  </header>',
     '  <div class="grix-workspace-pages">',
     '    <section class="grix-workspace-page" data-page-panel="apps">',
@@ -202,9 +203,12 @@ export function mountWorkspaceExperience(): void {
     '</div>',
   ].join('');
 
-  const accountSlot = shell.querySelector<HTMLElement>('#grix-workspace-account');
-  if (account && accountSlot) accountSlot.append(account);
-  if (signOut && accountSlot) accountSlot.append(signOut);
+  const sideFooter = shell.querySelector<HTMLElement>('.grix-workspace-side-footer');
+  if (signOut && sideFooter) {
+    signOut.className = 'grix-workspace-signout';
+    signOut.setAttribute('aria-label', 'Sign out of GRIXDroid');
+    sideFooter.append(signOut);
+  }
   refresh?.remove();
   toolbar?.remove();
   const sandboxIntro = shell.querySelector<HTMLElement>('[data-page-panel="sandbox"] .grix-workspace-page-intro');

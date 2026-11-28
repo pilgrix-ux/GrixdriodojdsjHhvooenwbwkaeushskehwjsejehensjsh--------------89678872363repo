@@ -198,3 +198,5 @@
   .grix-vphone-stage-footer { flex-wrap: wrap; font-size: .58rem; }
   .grix-vphone-manager { padding: .9rem; }
 }
+
+.grix-vphone-screen.home-active .grix-vphone-home-bar { background: rgba(255,255,255,.72); }

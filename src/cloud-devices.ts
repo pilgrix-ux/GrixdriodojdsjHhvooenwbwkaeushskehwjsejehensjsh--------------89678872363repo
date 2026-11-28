@@ -752,10 +752,10 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
       });
       if (!acceptSession(payload)) throw new Error('No session was returned.');
       setSignedIn(payload.user?.email || authSession?.email);
-      setNotice('Google sign-in successful. Loading your workspace…', 'success');
       await loadDeviceOptions();
       await reload();
       window.dispatchEvent(new CustomEvent('grixdroid:workspace-ready'));
+      setNotice('');
     } catch {
       authSession = null;
       try { localStorage.removeItem(SESSION_STORAGE_KEY); } catch { /* Ignore unavailable storage. */ }
@@ -1248,7 +1248,6 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     authSession = restoredSession;
 
     setSignedIn(restoredSession.email);
-    setNotice('Restoring your private workspace…');
     try {
       if (restoredSession.expires_at * 1000 - Date.now() < 60_000) {
         if (!(await refreshSession()) || !authSession) throw new Error('Session expired.');
@@ -1256,6 +1255,7 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
       await loadDeviceOptions();
       await reload();
       window.dispatchEvent(new CustomEvent('grixdroid:workspace-ready'));
+      setNotice('');
     } catch {
       setNotice('Your session could not be restored. Please sign in again.', 'error');
       authSession = null;

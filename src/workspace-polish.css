@@ -558,3 +558,134 @@ body { background: #f7f8fc; color: var(--grix-ink); }
   .grix-workspace-shell[data-theme="system"] .grix-settings-help,
   .grix-workspace-shell[data-theme="system"] .grix-settings-data-row { color: #9ba8bc; }
 }
+
+
+/* Small-screen workspace: navigation becomes an off-canvas drawer so the phone gets the full canvas. */
+.grix-workspace-menu-toggle,
+.grix-workspace-sidebar-backdrop { display: none; }
+
+@media (max-width: 760px), (max-device-width: 760px) {
+  .grix-workspace-shell {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 100vh;
+  }
+  .grix-workspace-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 1002;
+    display: flex;
+    flex-direction: column;
+    width: min(84vw, 310px);
+    height: 100dvh;
+    min-height: 0;
+    padding: 1.25rem 1rem 1rem;
+    gap: 1.5rem;
+    overflow-y: auto;
+    transform: translateX(-105%);
+    transition: transform .22s ease;
+    box-shadow: 16px 0 40px rgba(12, 18, 32, .18);
+    background: #fff;
+  }
+  .grix-workspace-shell.mobile-nav-open .grix-workspace-sidebar { transform: translateX(0); }
+  .grix-workspace-sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1001;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: rgba(12, 18, 32, .48);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .22s ease, visibility .22s ease;
+  }
+  .grix-workspace-shell.mobile-nav-open .grix-workspace-sidebar-backdrop {
+    opacity: 1;
+    visibility: visible;
+  }
+  .grix-workspace-side-label { display: block; }
+  .grix-workspace-side-note { display: flex; }
+  .grix-workspace-nav {
+    display: grid;
+    gap: .35rem;
+    overflow: visible;
+    padding: 0;
+  }
+  .grix-workspace-nav-item {
+    flex: initial;
+    width: 100%;
+    min-height: 46px;
+    gap: .75rem;
+    padding: .7rem .8rem;
+    font-size: .82rem;
+  }
+  .grix-workspace-nav-icon { width: 20px; font-size: 1.1rem; }
+  .grix-workspace-main { width: 100%; min-width: 0; }
+  .grix-workspace-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: .7rem;
+    min-height: 62px;
+    padding: .55rem .75rem;
+  }
+  .grix-workspace-menu-toggle {
+    display: grid;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    place-items: center;
+    border: 1px solid #e4e8f0;
+    border-radius: 10px;
+    background: #fff;
+    color: #27334a;
+    font-size: 1.15rem;
+    cursor: pointer;
+  }
+  .grix-workspace-topbar-title { min-width: 0; }
+  .grix-workspace-breadcrumb { margin-bottom: .15rem; font-size: .49rem; }
+  .grix-workspace-topbar h1 { font-size: .98rem; }
+  .grix-workspace-pages {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: .85rem .7rem 1.5rem;
+  }
+  .grix-vphone-intro { align-items: flex-start; flex-direction: column; gap: .6rem; margin-bottom: .8rem; }
+  .grix-vphone-intro h2 { font-size: 1.35rem; }
+  .grix-vphone-intro p { max-width: 100%; font-size: .72rem; }
+  .grix-vphone-intro-actions { gap: .5rem; flex-wrap: wrap; }
+  .grix-vphone-workspace { grid-template-columns: minmax(0, 1fr); gap: .7rem; }
+  .grix-vphone-stage { min-height: 0; padding: .65rem; }
+  .grix-vphone-device-area {
+    min-height: 0;
+    height: min(1000px, max(100dvh, 820px));
+    padding: .6rem;
+    overflow: hidden;
+  }
+  .grix-vphone-frame {
+    width: min(355px, calc(100vw - 42px));
+    max-width: 100%;
+  }
+  .grix-vphone-frame.compact { width: min(325px, calc(100vw - 54px)); }
+  .grix-vphone-stage-footer { flex-wrap: wrap; }
+  .grix-vphone-manager { padding: .85rem; }
+  .grix-workspace-shell.mobile-nav-open { overflow: hidden; }
+}
+
+@media (max-width: 420px), (max-device-width: 420px) {
+  .grix-workspace-topbar { min-height: 58px; padding-inline: .6rem; }
+  .grix-workspace-pages { padding-inline: .5rem; }
+  .grix-vphone-device-area { height: min(1000px, max(100dvh, 800px)); }
+  .grix-vphone-frame { width: min(335px, calc(100vw - 32px)); }
+  .grix-vphone-frame.compact { width: min(305px, calc(100vw - 44px)); }
+  .grix-vphone-intro-actions { align-items: stretch; flex-wrap: wrap; }
+  .grix-vphone-runtime-status { font-size: .6rem; }
+}

@@ -666,12 +666,12 @@ body { background: #f7f8fc; color: var(--grix-ink); }
   .grix-vphone-stage { min-height: 0; padding: .65rem; }
   .grix-vphone-device-area {
     min-height: 0;
-    height: min(78dvh, 800px);
+    height: min(84dvh, 880px);
     padding: .6rem;
     overflow: hidden;
   }
   .grix-vphone-frame {
-    width: min(355px, calc(100vw - 42px));
+    width: min(355px, 36dvh, calc(100vw - 42px));
     max-width: 100%;
   }
   .grix-vphone-frame.compact { width: min(325px, calc(100vw - 54px)); }
@@ -683,8 +683,8 @@ body { background: #f7f8fc; color: var(--grix-ink); }
 @media (max-width: 420px), (max-device-width: 420px) {
   .grix-workspace-topbar { min-height: 58px; padding-inline: .6rem; }
   .grix-workspace-pages { padding-inline: .5rem; }
-  .grix-vphone-device-area { height: min(76dvh, 720px); }
-  .grix-vphone-frame { width: min(335px, calc(100vw - 32px)); }
+  .grix-vphone-device-area { height: min(84dvh, 760px); }
+  .grix-vphone-frame { width: min(335px, 36dvh, calc(100vw - 32px)); }
   .grix-vphone-frame.compact { width: min(305px, calc(100vw - 44px)); }
   .grix-vphone-intro-actions { align-items: stretch; flex-wrap: wrap; }
   .grix-vphone-runtime-status { font-size: .6rem; }

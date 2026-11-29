@@ -689,3 +689,42 @@ body { background: #f7f8fc; color: var(--grix-ink); }
   .grix-vphone-intro-actions { align-items: stretch; flex-wrap: wrap; }
   .grix-vphone-runtime-status { font-size: .6rem; }
 }
+
+
+/* Honest idle state for the real Android screen: never draw a fake handset as the device output. */
+.grix-appetize-preview-empty {
+  min-height: 405px;
+  padding: 1.5rem;
+  background: #f5f7fa;
+}
+.grix-appetize-offline-state {
+  display: grid;
+  justify-items: center;
+  gap: .65rem;
+  width: min(100%, 430px);
+  padding: 2rem 1.3rem;
+  border: 1px dashed #cbd3df;
+  border-radius: 16px;
+  background: #fff;
+  text-align: center;
+}
+.grix-appetize-offline-kicker {
+  color: #6d62bd;
+  font-size: .62rem;
+  font-weight: 800;
+  letter-spacing: .14em;
+}
+.grix-appetize-offline-state strong { color: #202b42; font-size: 1.05rem; }
+.grix-appetize-offline-state p {
+  max-width: 360px;
+  margin: 0;
+  color: #728097;
+  font-size: .78rem;
+  line-height: 1.6;
+}
+@media (max-width: 560px) {
+  .grix-appetize-stage { gap: .8rem; }
+  .grix-appetize-preview-empty { min-height: 300px; padding: .8rem; }
+  .grix-appetize-offline-state { padding: 1.4rem .85rem; }
+  .grix-vphone-intro-actions { flex-wrap: wrap; }
+}

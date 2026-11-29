@@ -277,12 +277,12 @@ function evaluateExpression(source: string): number {
 export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPhoneWorkspace {
   page.innerHTML = [
     '<div class="grix-vphone-intro">',
-    '  <div><span class="grix-vphone-eyebrow">GRIX NATIVE RUNTIME · WEB PREVIEW</span><h2>Your virtual phones</h2><p>Create independent GRIX phones and use the apps installed inside them. They run directly in this browser, without an Android worker or KVM.</p></div>',
-    '  <div class="grix-vphone-intro-actions"><span class="grix-vphone-runtime-status"><i></i> GRIX runtime active</span><button class="grix-workspace-button primary" id="grix-vphone-create" type="button">＋ New virtual phone</button></div>',
+    '  <div><span class="grix-vphone-eyebrow">GRIX BROWSER PREVIEW · NOT ANDROID</span><h2>GRIX app preview</h2><p>This browser-only preview runs GRIX apps, not the Android operating system. It does not run Android APKs or Google Play. Use Android Devices for a genuine Android screen.</p></div>',
+    '  <div class="grix-vphone-intro-actions"><span class="grix-vphone-runtime-status"><i></i> Browser preview active</span><button class="grix-workspace-button secondary" id="grix-vphone-open-android" type="button">Open Android Devices</button><button class="grix-workspace-button primary" id="grix-vphone-create" type="button">＋ New preview</button></div>',
     '</div>',
     '<div class="grix-vphone-workspace">',
     '  <section class="grix-vphone-stage">',
-    '    <div class="grix-vphone-stage-header"><div><strong id="grix-vphone-selected-name">GRIX Phone 01</strong><span id="grix-vphone-selected-profile">GRIX OS · Standard display</span></div><div class="grix-vphone-stage-actions"><button class="grix-vphone-icon-button" id="grix-vphone-rotate" type="button" aria-label="Rotate phone" title="Rotate phone">↻</button><button class="grix-vphone-icon-button" id="grix-vphone-home" type="button" aria-label="Go to home screen" title="Home">⌂</button></div></div>',
+    '    <div class="grix-vphone-stage-header"><div><strong id="grix-vphone-selected-name">GRIX Phone 01</strong><span id="grix-vphone-selected-profile">GRIX Preview · Standard display</span></div><div class="grix-vphone-stage-actions"><button class="grix-vphone-icon-button" id="grix-vphone-rotate" type="button" aria-label="Rotate phone" title="Rotate phone">↻</button><button class="grix-vphone-icon-button" id="grix-vphone-home" type="button" aria-label="Go to home screen" title="Home">⌂</button></div></div>',
     '    <div class="grix-vphone-device-area"><div class="grix-vphone-frame" id="grix-vphone-frame"><div class="grix-vphone-speaker"></div><div class="grix-vphone-screen" id="grix-vphone-screen" role="application" aria-label="GRIX virtual phone screen"></div></div></div>',
     '    <div class="grix-vphone-stage-footer"><span><i></i> Running locally in this browser</span><span id="grix-vphone-save-state">Changes save automatically</span></div>',
     '  </section>',

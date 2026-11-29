@@ -11,6 +11,8 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const DEVICE_ID = '11111111-1111-4111-8111-111111111111';
 const REQUEST_ID = '22222222-2222-4222-8222-222222222222';
 const WORKER_ID = '33333333-3333-4333-8333-333333333333';
+const USER_ID = '44444444-4444-4444-8444-444444444444';
+const SESSION_ID = '55555555-5555-4555-8555-555555555555';
 const API_TOKEN = 'grixdroid-ci-worker-token-keep-local-only-2026';
 const SETTING_KEY = 'grixdroid_worker_persistence_probe';
 const SETTING_VALUE = 'survives_worker_stop_and_start';
@@ -94,6 +96,7 @@ async function main() {
   await writeFile(path.join(deviceDir, 'device.json'), JSON.stringify({
     cloudDeviceId: DEVICE_ID,
     requestId: REQUEST_ID,
+    userId: USER_ID,
     name: 'GRIXDroid CI Android',
     profile: 'compact',
     avdName,
@@ -116,12 +119,27 @@ async function main() {
       res.writeHead(404).end();
       return;
     }
-    const rpc = route.slice('/rest/v1/rpc/'.length);
-    if (rpc === 'grixdroid_claim_device_request') {
+    if (route === '/rest/v1/cloud_device_sessions') {
+      if (req.method === 'POST') {
+        res.writeHead(201, { 'Content-Type': 'application/json' })
+          .end(JSON.stringify([{ id: SESSION_ID }]));
+        return;
+      }
+      if (req.method === 'PATCH') {
+        res.writeHead(204).end();
+        return;
+      }
+    }
+    const rpc = route.startsWith('/rest/v1/rpc/') ? route.slice('/rest/v1/rpc/'.length) : '';
+    if (req.method === 'POST' && rpc === 'grixdroid_claim_device_request') {
       res.writeHead(200, { 'Content-Type': 'application/json' }).end('[]');
       return;
     }
-    res.writeHead(204).end();
+    if (req.method === 'POST' && rpc) {
+      res.writeHead(204).end();
+      return;
+    }
+    res.writeHead(404).end();
   });
   const controlPort = await listen(controlPlane);
 

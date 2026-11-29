@@ -658,10 +658,10 @@ body { background: #f7f8fc; color: var(--grix-ink); }
     margin: 0;
     padding: .85rem .7rem 1.5rem;
   }
-  .grix-vphone-intro { gap: .6rem; margin-bottom: .8rem; }
+  .grix-vphone-intro { align-items: flex-start; flex-direction: column; gap: .6rem; margin-bottom: .8rem; }
   .grix-vphone-intro h2 { font-size: 1.35rem; }
   .grix-vphone-intro p { max-width: 100%; font-size: .72rem; }
-  .grix-vphone-intro-actions { gap: .5rem; }
+  .grix-vphone-intro-actions { gap: .5rem; flex-wrap: wrap; }
   .grix-vphone-workspace { grid-template-columns: minmax(0, 1fr); gap: .7rem; }
   .grix-vphone-stage { min-height: 0; padding: .65rem; }
   .grix-vphone-device-area {

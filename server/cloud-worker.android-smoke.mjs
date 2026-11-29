@@ -115,10 +115,6 @@ async function main() {
   const controlPlane = createServer(async (req, res) => {
     for await (const _chunk of req) { /* Drain the small RPC body. */ }
     const route = new URL(req.url || '/', 'http://127.0.0.1').pathname;
-    if (req.method !== 'POST' || !route.startsWith('/rest/v1/rpc/')) {
-      res.writeHead(404).end();
-      return;
-    }
     if (route === '/rest/v1/cloud_device_sessions') {
       if (req.method === 'POST') {
         res.writeHead(201, { 'Content-Type': 'application/json' })

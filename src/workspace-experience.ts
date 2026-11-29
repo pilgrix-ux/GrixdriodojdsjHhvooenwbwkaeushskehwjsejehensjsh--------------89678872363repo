@@ -161,12 +161,12 @@ export function mountWorkspaceExperience(): void {
   const shell = create('div', 'grix-workspace-shell');
   shell.innerHTML = [
     '<aside class="grix-workspace-sidebar" aria-label="Workspace navigation">',
-    '  <div class="grix-workspace-side-brand"><span class="grix-workspace-mark">G</span><span><strong>GRIXDroid</strong><small>VIRTUAL PHONE WORKSPACE</small></span></div>',
+    '  <div class="grix-workspace-side-brand"><span class="grix-workspace-mark">G</span><span><strong>GRIXDroid</strong><small>ANDROID DEVICE WORKSPACE</small></span></div>',
     '  <div class="grix-workspace-side-label">WORKSPACE</div>',
     '  <nav class="grix-workspace-nav">',
     '    <button class="grix-workspace-nav-item" type="button" data-page="apps"><span class="grix-workspace-nav-icon">▦</span><span>Apps</span></button>',
-    '    <button class="grix-workspace-nav-item active" type="button" data-page="virtual-phones"><span class="grix-workspace-nav-icon">▣</span><span>Virtual Phones</span></button>',
-    '    <button class="grix-workspace-nav-item" type="button" data-page="sandbox"><span class="grix-workspace-nav-icon">▤</span><span>Device Sandbox</span></button>',
+    '    <button class="grix-workspace-nav-item active" type="button" data-page="sandbox"><span class="grix-workspace-nav-icon">▣</span><span>Android Devices</span></button>',
+    '    <button class="grix-workspace-nav-item" type="button" data-page="virtual-phones"><span class="grix-workspace-nav-icon">▤</span><span>GRIX Preview</span></button>',
     '    <button class="grix-workspace-nav-item" type="button" data-page="sessions"><span class="grix-workspace-nav-icon">◷</span><span>Session History</span></button>',
     '    <button class="grix-workspace-nav-item" type="button" data-page="settings"><span class="grix-workspace-nav-icon">⚙</span><span>Settings</span></button>',
     '  </nav>',
@@ -196,11 +196,11 @@ export function mountWorkspaceExperience(): void {
     '      <div id="grix-virtual-phone-root"></div>',
     '    </section>',
     '    <section class="grix-workspace-page" data-page-panel="sandbox" hidden>',
-    '      <div class="grix-workspace-page-intro"><div><h2>Device Sandbox</h2><p>Request an Android device, then open its screen when it is ready.</p></div></div>',
+    '      <div class="grix-workspace-page-intro"><div><h2>Android Devices</h2><p>Open a genuine Android Emulator or connected Android phone. The live screen is streamed from that device.</p></div></div>',
     '      <div class="grix-workspace-device-section" id="grix-workspace-device-section"></div>',
     '      <div class="grix-workspace-request-section" id="grix-workspace-request-section"></div>',
     '      <div class="grix-workspace-requests-section" id="grix-workspace-requests-section"></div>',
-    '      <p class="grix-workspace-footnote">A request enters the setup queue. A live device is available only when a compatible worker and stream are online.</p>',
+    '      <p class="grix-workspace-footnote">This page uses the real Android device screen. It never draws a pretend Android home screen. A live view requires a connected worker and an active device stream.</p>',
     '    </section>',
     '    <section class="grix-workspace-page" data-page-panel="sessions" hidden>',
     '      <div class="grix-workspace-page-intro"><div><h2>Session History</h2><p>Review Android sessions recorded for your account.</p></div><button class="grix-workspace-button secondary" id="grix-session-reload" type="button">Reload history</button></div>',
@@ -208,12 +208,12 @@ export function mountWorkspaceExperience(): void {
     '      <div class="grix-session-list" id="grix-session-list"><div class="grix-workspace-empty"><span class="grix-workspace-empty-icon">◷</span><strong>No sessions recorded yet</strong><p>When a device session is recorded, it will appear here.</p></div></div>',
     '    </section>',
     '    <section class="grix-workspace-page" data-page-panel="settings" hidden>',
-    '      <div class="grix-workspace-page-intro"><div><h2>Settings</h2><p>Manage your account, workspace preferences and local GRIX phone data.</p></div></div>',
+    '      <div class="grix-workspace-page-intro"><div><h2>Settings</h2><p>Manage your account, workspace preferences and local GRIX preview data.</p></div></div>',
     '      <div class="grix-settings-grid">',
     '        <section class="grix-settings-card"><div class="grix-settings-card-heading"><span>ACCOUNT</span><h3>Account & security</h3><p>Your account details and sign-in controls.</p></div><div class="grix-settings-account-row"><span class="grix-settings-account-avatar">G</span><div><small>Signed-in account</small><strong id="grix-settings-email">Account connected</strong></div></div><div id="grix-settings-signout-slot"></div><p class="grix-settings-help">Signing out ends this browser session. Your cloud files and saved account data are not deleted.</p></section>',
-    '        <section class="grix-settings-card"><div class="grix-settings-card-heading"><span>APPEARANCE</span><h3>Workspace preferences</h3><p>Choose how GRIXDroid looks and how new virtual phones start.</p></div><label class="grix-settings-field">Theme<select id="grix-settings-theme"><option value="system">Use device setting</option><option value="light">Light</option><option value="dark">Dark</option></select></label><label class="grix-settings-field">Default virtual phone display<select id="grix-settings-phone-profile"><option value="standard">Standard · 360 × 800</option><option value="compact">Compact · 320 × 720</option></select></label><label class="grix-settings-toggle"><span><strong>Reduce motion</strong><small>Use fewer animations across the workspace.</small></span><input id="grix-settings-reduce-motion" type="checkbox"></label></section>',
-    '        <section class="grix-settings-card"><div class="grix-settings-card-heading"><span>STORAGE & DATA</span><h3>Virtual phone storage</h3><p>Virtual phones and their files are stored locally in this browser profile.</p></div><div class="grix-settings-data-row"><span>Phone profiles and app data</span><strong id="grix-settings-phone-storage">Calculating…</strong></div><div class="grix-settings-data-row"><span>Browser storage on this site</span><strong id="grix-settings-browser-storage">Checking…</strong></div><button class="grix-workspace-button danger" id="grix-settings-reset-phones" type="button">Reset virtual phone data</button><p class="grix-settings-help">This removes local GRIX virtual phones, their notes, tasks and saved files for this account in this browser. It does not delete cloud Android devices or your APK library.</p></section>',
-    '        <section class="grix-settings-card"><div class="grix-settings-card-heading"><span>ABOUT</span><h3>GRIXDroid</h3><p>GRIX OS 0.1 · Browser-native virtual phone runtime.</p></div><div class="grix-settings-data-row"><span>Runtime</span><strong>GRIX Native · Web</strong></div><div class="grix-settings-data-row"><span>Android APK compatibility</span><strong>In development</strong></div><p class="grix-settings-help">GRIX apps run inside the custom runtime. Existing Android APKs require a separate compatibility layer and are not guaranteed to run here.</p></section>',
+    '        <section class="grix-settings-card"><div class="grix-settings-card-heading"><span>APPEARANCE</span><h3>Workspace preferences</h3><p>Choose how GRIXDroid looks and how new virtual phones start.</p></div><label class="grix-settings-field">Theme<select id="grix-settings-theme"><option value="system">Use device setting</option><option value="light">Light</option><option value="dark">Dark</option></select></label><label class="grix-settings-field">Default GRIX preview display<select id="grix-settings-phone-profile"><option value="standard">Standard · 360 × 800</option><option value="compact">Compact · 320 × 720</option></select></label><label class="grix-settings-toggle"><span><strong>Reduce motion</strong><small>Use fewer animations across the workspace.</small></span><input id="grix-settings-reduce-motion" type="checkbox"></label></section>',
+    '        <section class="grix-settings-card"><div class="grix-settings-card-heading"><span>STORAGE & DATA</span><h3>GRIX preview storage</h3><p>Browser-only GRIX preview profiles and their files are stored locally in this browser profile.</p></div><div class="grix-settings-data-row"><span>GRIX preview profiles and app data</span><strong id="grix-settings-phone-storage">Calculating…</strong></div><div class="grix-settings-data-row"><span>Browser storage on this site</span><strong id="grix-settings-browser-storage">Checking…</strong></div><button class="grix-workspace-button danger" id="grix-settings-reset-phones" type="button">Reset virtual phone data</button><p class="grix-settings-help">This removes local GRIX virtual phones, their notes, tasks and saved files for this account in this browser. It does not delete cloud Android devices or your APK library.</p></section>',
+    '        <section class="grix-settings-card"><div class="grix-settings-card-heading"><span>ABOUT</span><h3>GRIXDroid</h3><p>GRIX OS 0.1 · Browser-only app preview.</p></div><div class="grix-settings-data-row"><span>Runtime</span><strong>GRIX Native · Web</strong></div><div class="grix-settings-data-row"><span>Android APK compatibility</span><strong>In development</strong></div><p class="grix-settings-help">GRIX apps run inside the custom runtime. Existing Android APKs require a separate compatibility layer and are not guaranteed to run here.</p></section>',
     '      </div>',
     '    </section>',
     '  </div>',
@@ -273,13 +273,14 @@ export function mountWorkspaceExperience(): void {
     const stageHeader = create('div', 'grix-appetize-stage-header');
     const stageTitle = create('div', 'grix-appetize-stage-title');
     stageTitle.append(
-      create('strong', '', 'Android device'),
-      create('span', '', 'Choose a ready device to open its live screen')
+      create('strong', '', 'Live Android screen'),
+      create('span', '', 'The actual display from your selected emulator or connected phone')
     );
-    const stageStatus = create('span', 'grix-appetize-status', 'Waiting for device');
+    const stageStatus = create('span', 'grix-appetize-status', 'No live device connected');
     stageHeader.append(stageTitle, stageStatus);
     const preview = create('div', 'grix-appetize-preview');
-    preview.innerHTML = '<div class="grix-appetize-phone"><div class="grix-appetize-phone-screen"><span class="grix-appetize-camera"></span><span class="grix-appetize-android-mark">G</span><strong>GRIXDroid</strong><small>Your Android session appears here</small><span class="grix-appetize-preview-note">Live preview starts when a device stream is ready</span></div></div>';
+    preview.classList.add('grix-appetize-preview-empty');
+    preview.innerHTML = '<div class="grix-appetize-offline-state"><span class="grix-appetize-offline-kicker">REAL ANDROID STREAM</span><strong>No live Android screen</strong><p>Connect a compatible Android worker and start a device. Its actual Android display will appear here.</p></div>';
     const deviceInventory = create('div', 'grix-appetize-inventory');
     deviceInventory.append(deviceSection);
     stage.append(stageHeader, preview, deviceInventory);
@@ -321,7 +322,7 @@ export function mountWorkspaceExperience(): void {
   const sessionFeedback = shell.querySelector<HTMLElement>('#grix-session-feedback')!;
   const fileInput = shell.querySelector<HTMLInputElement>('#grix-app-file-input')!;
 
-  let activePage = 'virtual-phones';
+  let activePage = 'sandbox';
   let apps: AppEntry[] = [];
   let groups: string[] = [];
   let assignments: Record<string, string> = {};
@@ -778,7 +779,7 @@ export function mountWorkspaceExperience(): void {
       item.setAttribute('aria-current', selected ? 'page' : 'false');
     }
     for (const panel of pages) panel.hidden = panel.dataset.pagePanel !== page;
-    const titles: Record<string, string> = { apps: 'Apps', 'virtual-phones': 'Virtual Phones', sandbox: 'Device Sandbox', sessions: 'Session History', settings: 'Settings' };
+    const titles: Record<string, string> = { apps: 'Apps', 'virtual-phones': 'GRIX Preview', sandbox: 'Android Devices', sessions: 'Session History', settings: 'Settings' };
     if (pageTitle) pageTitle.textContent = titles[page] || 'Workspace';
     if (page === 'virtual-phones') phoneWorkspace?.refreshForAccount();
     if (page === 'settings') void refreshSettingsStorage();
@@ -813,6 +814,7 @@ export function mountWorkspaceExperience(): void {
     if (event.key === 'Escape') setMobileNavigation(false);
   });
   navButtons.forEach((button) => button.addEventListener('click', () => switchPage(button.dataset.page || 'apps')));
+  virtualPhoneRoot?.querySelector<HTMLButtonElement>('#grix-vphone-open-android')?.addEventListener('click', () => switchPage('sandbox'));
   shell.querySelector<HTMLButtonElement>('#grix-app-upload')?.addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', () => { void uploadApps(fileInput.files); });
   appSearch.addEventListener('input', renderApps);
@@ -871,5 +873,5 @@ export function mountWorkspaceExperience(): void {
   loadLocalOrganization();
   renderGroupFilters();
   setupWorkspaceSettings();
-  switchPage('virtual-phones');
+  switchPage('sandbox');
 }

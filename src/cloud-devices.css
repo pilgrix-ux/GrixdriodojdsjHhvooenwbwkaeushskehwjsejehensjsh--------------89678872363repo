@@ -1486,3 +1486,23 @@ body::before { display: none; }
   .grix-cloud-request-form { grid-template-columns: 1fr; }
   .grix-cloud-request-form button { grid-column: auto; }
 }
+
+
+/* Larger real Android stream on narrow screens: keep the device display dominant. */
+@media (max-width: 760px) {
+  .grix-appetize-device-stage { width: 100%; min-width: 0; gap: .35rem; }
+  .grix-appetize-phone-wrap { width: 100%; max-width: 100%; }
+  .grix-appetize-phone-frame {
+    width: min(86vw, 370px);
+    max-height: 82dvh;
+    border-width: 9px;
+    border-radius: 34px;
+  }
+  .grix-appetize-phone-frame video { border-radius: 21px; }
+}
+@media (max-width: 420px) {
+  .grix-appetize-phone-frame {
+    width: min(88vw, 360px);
+    max-height: 84dvh;
+  }
+}

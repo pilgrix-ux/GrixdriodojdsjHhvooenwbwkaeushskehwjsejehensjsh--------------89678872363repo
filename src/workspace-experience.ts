@@ -174,9 +174,11 @@ export function mountWorkspaceExperience(): void {
     '    <div class="grix-workspace-side-note"><span class="grix-workspace-side-dot"></span><span>Private workspace</span></div>',
     '  </div>',
     '</aside>',
+    '<button class="grix-workspace-sidebar-backdrop" id="grix-workspace-sidebar-backdrop" type="button" aria-label="Close navigation"></button>',
     '<main class="grix-workspace-main">',
     '  <header class="grix-workspace-topbar">',
-    '    <div><span class="grix-workspace-breadcrumb">GRIXDROID <i>/</i> WORKSPACE</span><h1 id="grix-workspace-page-title">Apps</h1></div>',
+    '    <button class="grix-workspace-menu-toggle" id="grix-workspace-menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false"><span aria-hidden="true">☰</span></button>',
+    '    <div class="grix-workspace-topbar-title"><span class="grix-workspace-breadcrumb">GRIXDROID <i>/</i> WORKSPACE</span><h1 id="grix-workspace-page-title">Apps</h1></div>',
 
     '  </header>',
     '  <div class="grix-workspace-pages">',
@@ -306,6 +308,8 @@ export function mountWorkspaceExperience(): void {
   const phoneWorkspace = virtualPhonePage ? mountGrixVirtualPhoneWorkspace(virtualPhonePage) : null;
   const pages = [...shell.querySelectorAll<HTMLElement>('[data-page-panel]')];
   const navButtons = [...shell.querySelectorAll<HTMLButtonElement>('[data-page]')];
+  const menuToggle = shell.querySelector<HTMLButtonElement>('#grix-workspace-menu-toggle');
+  const menuBackdrop = shell.querySelector<HTMLButtonElement>('#grix-workspace-sidebar-backdrop');
   const appsGrid = shell.querySelector<HTMLElement>('#grix-app-grid')!;
   const appFeedback = shell.querySelector<HTMLElement>('#grix-app-feedback')!;
   const groupFilters = shell.querySelector<HTMLElement>('#grix-app-group-filters')!;
@@ -759,7 +763,14 @@ export function mountWorkspaceExperience(): void {
     }
   }
 
+  function setMobileNavigation(open: boolean): void {
+    shell.classList.toggle('mobile-nav-open', open);
+    menuToggle?.setAttribute('aria-expanded', String(open));
+    menuToggle?.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+  }
+
   function switchPage(page: string): void {
+    setMobileNavigation(false);
     activePage = page;
     for (const item of navButtons) {
       const selected = item.dataset.page === page;
@@ -794,6 +805,13 @@ export function mountWorkspaceExperience(): void {
     }
   });
 
+  menuToggle?.addEventListener('click', () => {
+    setMobileNavigation(!shell.classList.contains('mobile-nav-open'));
+  });
+  menuBackdrop?.addEventListener('click', () => setMobileNavigation(false));
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') setMobileNavigation(false);
+  });
   navButtons.forEach((button) => button.addEventListener('click', () => switchPage(button.dataset.page || 'apps')));
   shell.querySelector<HTMLButtonElement>('#grix-app-upload')?.addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', () => { void uploadApps(fileInput.files); });

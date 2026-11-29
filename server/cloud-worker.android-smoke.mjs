@@ -46,7 +46,7 @@ async function createAvd(avdManager, avdHome, sdkRoot, avdName, systemImage) {
   ], { env, stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true });
   let stderr = '';
   child.stderr.on('data', (chunk) => { stderr = (stderr + String(chunk)).slice(-3000); });
-  child.stdin.end('no\\n');
+  child.stdin.end('no\n');
   await new Promise((resolve, reject) => {
     child.once('error', reject);
     child.once('close', (code) => code === 0 ? resolve(true) : reject(new Error(stderr || 'avdmanager failed with exit code ' + code)));
@@ -77,14 +77,14 @@ async function main() {
   const adb = process.env.ADB_PATH || path.join(sdkRoot, 'platform-tools', 'adb');
   const emulator = process.env.EMULATOR_PATH || path.join(sdkRoot, 'emulator', 'emulator');
   const devices = await run(adb, ['devices']);
-  const serialMatch = String(devices.stdout).match(/^(emulator-(\\d+))\\s+device$/m);
+  const serialMatch = String(devices.stdout).match(/^(emulator-(\d+))\s+device$/m);
   if (!serialMatch) throw new Error('No booted Android Emulator is available for the worker integration test.');
   const serial = serialMatch[1];
   const port = Number(serialMatch[2]);
   const avdNames = await run(emulator, ['-list-avds'], {
     env: { ...process.env, ANDROID_AVD_HOME: avdHome, ANDROID_SDK_ROOT: sdkRoot, ANDROID_HOME: sdkRoot },
   });
-  if (!String(avdNames.stdout).split(/\\r?\\n/).map((value) => value.trim()).includes(avdName)) {
+  if (!String(avdNames.stdout).split(/\r?\n/).map((value) => value.trim()).includes(avdName)) {
     throw new Error('The emulator-runner AVD ' + avdName + ' was not found in ' + avdHome + '.');
   }
 

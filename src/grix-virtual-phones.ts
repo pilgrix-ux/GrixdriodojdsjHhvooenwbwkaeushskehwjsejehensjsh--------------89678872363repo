@@ -394,11 +394,8 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
   function persistPhones(): void {
     try {
       localStorage.setItem(storageKey(), JSON.stringify(phones));
-      saveState.textContent = 'Saved automatically';
-      saveState.dataset.kind = 'success';
     } catch {
-      saveState.textContent = 'Browser storage is full; changes may not persist';
-      saveState.dataset.kind = 'error';
+      // Keep the current session usable; the browser may reject writes when storage is full.
     }
   }
 
@@ -458,6 +455,7 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
       button.addEventListener('click', () => {
         activePhoneId = phone.id;
         activeApp = null;
+        activeSettingsSection = 'home';
         quickSettingsOpen = false;
         orientation = phone.displayProfile === 'desktop' ? 'landscape' : 'portrait';
         persistViewState();
@@ -1028,6 +1026,7 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
     phones.push(phone);
     activePhoneId = phone.id;
     activeApp = null;
+    activeSettingsSection = 'home';
     quickSettingsOpen = false;
     orientation = phone.displayProfile === 'desktop' ? 'landscape' : 'portrait';
     persistPhones();

@@ -557,3 +557,62 @@
   .grix-vphone-workspace.phone-list-collapsed-desktop { grid-template-columns:minmax(0,1fr); }
   .grix-vphone-workspace.phone-list-collapsed-desktop .grix-vphone-manager { display:none !important; }
 }
+
+
+/* Final viewport geometry: preserve desktop phone dimensions, fit portrait on compact displays. */
+@media (min-width:761px) {
+  .grix-vphone-workspace { min-height:100dvh; padding:0; }
+  .grix-vphone-stage { min-height:100dvh; }
+  .grix-vphone-device-area { min-height:100dvh; height:100dvh; }
+}
+@media (max-width:760px) {
+  .grix-vphone-stage,
+  .grix-vphone-device-area { min-height:100dvh; }
+  .grix-vphone-device-area {
+    height:100dvh;
+    max-height:100dvh;
+    padding:56px 8px 10px;
+    overflow:hidden;
+  }
+  .grix-vphone-frame {
+    width:min(82vw,286px,calc(45dvh - 50px));
+    max-width:100%;
+    max-height:none;
+  }
+  .grix-vphone-frame .grix-vphone-screen { max-height:none; }
+  .grix-vphone-frame.desktop {
+    width:min(calc(100vw - 24px),560px);
+    max-width:100%;
+  }
+  .grix-vphone-frame.landscape:not(.desktop) {
+    width:min(calc(100vw - 24px),570px);
+  }
+  .grix-vphone-manager {
+    position:fixed;
+    top:0;
+    left:0;
+    right:auto;
+    bottom:0;
+    width:min(350px,calc(100vw - 38px));
+    max-height:100dvh;
+    margin:0;
+    border:0;
+    border-right:1px solid #dfe5ef;
+    border-radius:0 18px 18px 0;
+  }
+}
+@media (max-width:420px) {
+  .grix-vphone-frame { width:min(84vw,286px,calc(45dvh - 50px)); }
+  .grix-vphone-frame.desktop { width:calc(100vw - 18px); }
+}
+
+/* Compact Android-like Settings preferences */
+.grix-os-settings { color:#2b3850; }
+.grix-os-settings input[type="text"],
+.grix-os-settings input:not([type]) { box-sizing:border-box; width:100%; min-height:36px; padding:8px 10px; border:1px solid #dfe6f0; border-radius:9px; background:#fff; color:#2b3850; font-size:10px; }
+.grix-os-settings .grix-vphone-field:focus { border-color:#8db4ee; outline:0; box-shadow:0 0 0 3px rgba(65,126,214,.1); }
+.grix-vphone-quick-mode { display:grid; gap:9px; padding:11px; border:1px solid rgba(222,232,255,.13); border-radius:12px; background:rgba(255,255,255,.06); }
+.grix-vphone-quick-mode-buttons { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+.grix-vphone-quick-mode-button { min-height:38px; border:1px solid rgba(222,232,255,.16); border-radius:9px; background:rgba(255,255,255,.06); color:#dce6f7; font-size:9px; font-weight:750; }
+.grix-vphone-quick-mode-button.active { border-color:rgba(118,176,255,.62); background:#276ac0; color:#fff; }
+.grix-vphone-quick-mode .grix-vphone-quick-kicker { color:#aebed8; }

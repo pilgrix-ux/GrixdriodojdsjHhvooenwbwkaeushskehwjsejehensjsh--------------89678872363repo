@@ -367,3 +367,5 @@
   .grix-vphone-app-glyph { width: 49px; height: 49px; border-radius: 16px; }
   .grix-vphone-app-glyph svg { width: 26px; height: 26px; }
 }
+
+.grix-vphone-screen { position: relative; }

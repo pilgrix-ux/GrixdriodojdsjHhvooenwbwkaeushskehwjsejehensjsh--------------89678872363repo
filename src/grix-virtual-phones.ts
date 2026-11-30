@@ -107,10 +107,12 @@ function currentAccountId(): string {
 }
 
 function createPhone(index: number): GrixPhone {
-  let defaultDisplayProfile: 'standard' | 'compact' = 'standard';
+  let defaultDisplayProfile: 'standard' | 'compact' | 'desktop' = 'standard';
   try {
     const preferences = JSON.parse(localStorage.getItem('grixdroid.workspace-settings.v1:' + currentAccountId()) || '{}') as { defaultPhoneProfile?: unknown };
-    if (preferences.defaultPhoneProfile === 'compact') defaultDisplayProfile = 'compact';
+    if (preferences.defaultPhoneProfile === 'compact' || preferences.defaultPhoneProfile === 'desktop') {
+      defaultDisplayProfile = preferences.defaultPhoneProfile;
+    }
   } catch {
     // Use the standard display profile when workspace preferences are unavailable.
   }

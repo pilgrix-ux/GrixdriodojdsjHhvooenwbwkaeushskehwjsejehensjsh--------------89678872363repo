@@ -552,3 +552,8 @@
   .grix-vphone-frame { width:min(265px,82vw); }
   .grix-vphone-menu-panel { width:min(224px,calc(100vw - 24px)); }
 }
+
+@media (min-width: 761px) {
+  .grix-vphone-workspace.phone-list-collapsed-desktop { grid-template-columns:minmax(0,1fr); }
+  .grix-vphone-workspace.phone-list-collapsed-desktop .grix-vphone-manager { display:none !important; }
+}

@@ -356,11 +356,10 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
   const workspace = page.querySelector<HTMLElement>('.grix-vphone-workspace')!;
   const menuButton = page.querySelector<HTMLButtonElement>('#grix-vphone-menu-button')!;
   const menuPanel = page.querySelector<HTMLElement>('#grix-vphone-menu-panel')!;
-  const manager = page.querySelector<HTMLElement>('#grix-vphone-manager')!;
-  let accountId = currentAccountId();
+   let accountId = currentAccountId();
   let menuOpen = false;
-  let managerOpen = false;
   const phoneQuery = window.matchMedia('(max-width: 760px)');
+  let managerOpen = !phoneQuery.matches;
   if (phoneQuery.matches) workspace.classList.add('phone-list-closed');
   let phones: GrixPhone[] = [];
   let activePhoneId = '';
@@ -467,8 +466,10 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
         quickSettingsOpen = false;
         orientation = phone.displayProfile === 'desktop' ? 'landscape' : 'portrait';
         persistViewState();
-        managerOpen = false;
-        if (phoneQuery.matches) workspace.classList.add('phone-list-closed');
+        managerOpen = !phoneQuery.matches;
+        workspace.classList.toggle('phone-list-closed', phoneQuery.matches);
+        workspace.classList.toggle('phone-list-open', false);
+        workspace.classList.toggle('phone-list-collapsed-desktop', !managerOpen && !phoneQuery.matches);
         render();
       });
       row.append(button);
@@ -1047,6 +1048,7 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
     managerOpen = !managerOpen;
     workspace.classList.toggle('phone-list-closed', phoneQuery.matches && !managerOpen);
     workspace.classList.toggle('phone-list-open', phoneQuery.matches && managerOpen);
+    workspace.classList.toggle('phone-list-collapsed-desktop', !phoneQuery.matches && !managerOpen);
   }
 
   menuButton.addEventListener('click', () => setPhoneMenu(!menuOpen));
@@ -1077,12 +1079,13 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
   page.querySelector<HTMLButtonElement>('#grix-vphone-manager-close')?.addEventListener('click', () => {
     managerOpen = false;
     workspace.classList.add('phone-list-closed');
-    workspace.classList.remove('phone-list-open');
+    workspace.classList.remove('phone-list-open', 'phone-list-collapsed-desktop');
   });
   phoneQuery.addEventListener('change', (event) => {
     const isSmall = (event as MediaQueryListEvent).matches;
     workspace.classList.toggle('phone-list-closed', isSmall && !managerOpen);
     workspace.classList.toggle('phone-list-open', isSmall && managerOpen);
+    workspace.classList.toggle('phone-list-collapsed-desktop', !isSmall && !managerOpen);
   });
   page.addEventListener('click', (event) => {
     const target = event.target;
@@ -1092,9 +1095,10 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
   page.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
       closePhoneMenu();
-      managerOpen = false;
-      workspace.classList.add('phone-list-closed');
+      managerOpen = !phoneQuery.matches;
+      workspace.classList.toggle('phone-list-closed', phoneQuery.matches);
       workspace.classList.remove('phone-list-open');
+      workspace.classList.toggle('phone-list-collapsed-desktop', !phoneQuery.matches && !managerOpen);
     }
   });
 

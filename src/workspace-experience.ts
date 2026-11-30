@@ -778,26 +778,12 @@ export function mountWorkspaceExperience(): void {
     menuToggle?.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
   }
 
-  function switchPage(page: string): void {
+  function switchPage(_page: string): void {
     setMobileNavigation(false);
-    activePage = page;
-    for (const item of navButtons) {
-      const selected = item.dataset.page === page;
-      item.classList.toggle('active', selected);
-      item.setAttribute('aria-current', selected ? 'page' : 'false');
-    }
-    for (const panel of pages) panel.hidden = panel.dataset.pagePanel !== page;
-    const titles: Record<string, string> = { apps: 'Apps', 'virtual-phones': 'GRIX Preview', sandbox: 'Android Devices', sessions: 'Session History', settings: 'Settings' };
-    if (pageTitle) pageTitle.textContent = titles[page] || 'Workspace';
-    try { localStorage.setItem(workspacePageKey(), page); } catch { /* Keep navigation usable when storage is blocked. */ }
-    if (page === 'virtual-phones') phoneWorkspace?.refreshForAccount();
-    if (page === 'settings') void refreshSettingsStorage();
-    if (dashboard?.hidden === false && page === 'apps') {
-      void loadApps();
-      void loadReadyDevices();
-    } else if (dashboard?.hidden === false && page === 'sessions') {
-      void loadSessions();
-    }
+    activePage = 'virtual-phones';
+    for (const panel of pages) panel.hidden = panel.dataset.pagePanel !== 'virtual-phones';
+    try { localStorage.setItem(workspacePageKey(), 'virtual-phones'); } catch { /* Keep the single-page workspace usable when storage is blocked. */ }
+    phoneWorkspace?.refreshForAccount();
   }
 
   window.addEventListener('grixdroid:workspace-ready', () => {
@@ -823,7 +809,7 @@ export function mountWorkspaceExperience(): void {
     if (event.key === 'Escape') setMobileNavigation(false);
   });
   navButtons.forEach((button) => button.addEventListener('click', () => switchPage(button.dataset.page || 'apps')));
-  virtualPhoneRoot?.querySelector<HTMLButtonElement>('#grix-vphone-open-android')?.addEventListener('click', () => switchPage('sandbox'));
+  // The focused GRIX phone view intentionally has no links to the removed workspace pages.
   shell.querySelector<HTMLButtonElement>('#grix-app-upload')?.addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', () => { void uploadApps(fileInput.files); });
   appSearch.addEventListener('input', renderApps);
@@ -882,12 +868,5 @@ export function mountWorkspaceExperience(): void {
   loadLocalOrganization();
   renderGroupFilters();
   setupWorkspaceSettings();
-  let initialPage = 'sandbox';
-  try {
-    const savedPage = localStorage.getItem(workspacePageKey()) || '';
-    if (['apps', 'sandbox', 'virtual-phones', 'sessions', 'settings'].includes(savedPage)) initialPage = savedPage;
-  } catch {
-    // Open the Android workspace when navigation persistence is unavailable.
-  }
-  switchPage(initialPage);
+  switchPage('virtual-phones');
 }

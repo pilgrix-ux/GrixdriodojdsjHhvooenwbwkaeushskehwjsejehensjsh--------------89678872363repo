@@ -289,3 +289,18 @@
   .grix-appetize-controls { flex-basis: 50px; width: 50px; min-width: 50px; max-height: 60vh; }
   .grix-appetize-control { flex-basis: 40px; width: 40px; min-height: 40px; }
 }
+
+
+/* Single-purpose GRIX phone workspace */
+.grix-workspace-shell { display:block !important; min-height:100dvh; background:#f3f5f9; }
+.grix-workspace-sidebar,
+.grix-workspace-sidebar-backdrop,
+.grix-workspace-topbar { display:none !important; }
+.grix-workspace-main { min-width:0; min-height:100dvh; }
+.grix-workspace-pages { width:100%; max-width:none; margin:0; padding:0; }
+.grix-workspace-page[data-page-panel="apps"],
+.grix-workspace-page[data-page-panel="sandbox"],
+.grix-workspace-page[data-page-panel="sessions"],
+.grix-workspace-page[data-page-panel="settings"] { display:none !important; }
+.grix-workspace-page[data-page-panel="virtual-phones"] { display:block; width:100%; margin:0; padding:0; }
+.grix-workspace-page[data-page-panel="virtual-phones"] > #grix-virtual-phone-root { width:100%; min-width:0; }

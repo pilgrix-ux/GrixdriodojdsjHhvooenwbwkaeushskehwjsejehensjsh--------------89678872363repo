@@ -126,6 +126,8 @@ const configured = Boolean(SUPABASE_URL && SUPABASE_KEY);
 const authBase = SUPABASE_URL + '/auth/v1';
 const SESSION_STORAGE_KEY = 'grixdroid.auth.session.v1';
 const GOOGLE_OAUTH_VERIFIER_KEY = 'grixdroid.google.oauth.verifier.v1';
+const GOOGLE_OAUTH_PENDING_KEY = 'grixdroid.google.oauth.pending.v1';
+const GOOGLE_OAUTH_PENDING_TTL_MS = 3 * 60 * 1000;
 const restBase = SUPABASE_URL + '/rest/v1';
 
 export function mountCloudDevicesPanel(app: HTMLElement): void {
@@ -181,7 +183,7 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     '        <div class="grix-appetize-brand"><span class="grix-appetize-brand-mark">G</span><strong>GRIXDROID</strong></div>',
     '        <div class="grix-appetize-header-actions"><span class="grix-appetize-connection"><i></i> LIVE SESSION</span><button id="grix-cloud-viewer-menu" class="grix-appetize-menu" type="button" aria-label="Toggle session settings">☰</button><button class="grix-appetize-close" id="grix-cloud-viewer-close" type="button">Close</button></div>',
     '      </header>',
-    '      <section class="grix-appetize-settings" id="grix-cloud-session-settings">',
+    '      <section class="grix-appetize-settings" id="grix-cloud-session-settings" hidden>',
     '        <div class="grix-appetize-setting-row"><div><strong>Show Device Controls</strong><small>Power, navigation, rotation and device tools</small></div><div class="grix-appetize-show-hide"><button id="grix-cloud-controls-show" class="selected" type="button">Show</button><button id="grix-cloud-controls-hide" type="button">Hide</button></div></div>',
     '        <div class="grix-appetize-setting-row"><div><strong>Show Developer Tools</strong><small>Android version, screen, storage and stream details</small></div><div class="grix-appetize-show-hide"><button id="grix-cloud-devtools-show" type="button">Show</button><button id="grix-cloud-devtools-hide" class="selected" type="button">Hide</button></div></div>',
     '        <div class="grix-appetize-setting-row grix-appetize-resolution-row"><div><strong>Display resolution</strong><small>Adjust Android screen size. 1080p and 2K use more worker resources and bandwidth.</small></div><select id="grix-cloud-resolution" aria-label="Android display resolution"><option value="" selected disabled>Choose resolution…</option><option value="native">Native device resolution</option><option value="180p">180p · Data saver</option><option value="360p">360p · Low</option><option value="480p">480p · Standard</option><option value="720p">720p · HD</option><option value="1080p">1080p · Full HD</option><option value="2k">2K · QHD</option></select></div>',
@@ -192,7 +194,7 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     '          <div class="grix-appetize-phone-wrap" id="grix-cloud-phone-wrap">',
     '            <div class="grix-appetize-phone-frame"><span class="grix-appetize-camera" aria-hidden="true"></span><video id="grix-cloud-viewer-video" autoplay playsinline muted tabindex="0" aria-label="Live Android phone screen. Tap or swipe to control Android."></video></div>',
     '          </div>',
-    '          <aside class="grix-appetize-controls" id="grix-cloud-device-controls" aria-label="Android device controls">',
+    '          <aside class="grix-appetize-controls" id="grix-cloud-device-controls" aria-label="Android device controls" hidden>',
     '            <button class="grix-appetize-control" id="grix-cloud-action-home" type="button" title="Home" aria-label="Home"><span>⌂</span></button>',
     '            <button class="grix-appetize-control" id="grix-cloud-action-power" type="button" title="Lock or wake" aria-label="Lock or wake"><span>♙</span></button>',
     '            <button class="grix-appetize-control" id="grix-cloud-screenshot" type="button" title="Take screenshot" aria-label="Take screenshot"><span>▣</span></button>',
@@ -272,6 +274,7 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
   let fontScaleIndex = 0;
   let authSession: AuthSession | null = null;
   let busy = false;
+  let googleSignInInProgress = false;
   let availableTargets: DeviceTarget[] = [];
 
   function setNotice(message: string, kind: 'info' | 'success' | 'error' = 'info'): void {
@@ -340,8 +343,8 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     screenOrientation = 'portrait';
     nightModeEnabled = false;
     fontScaleIndex = 0;
-    get<HTMLElement>('#grix-cloud-session-settings').hidden = false;
-    get<HTMLElement>('#grix-cloud-device-controls').hidden = false;
+    get<HTMLElement>('#grix-cloud-session-settings').hidden = true;
+    get<HTMLElement>('#grix-cloud-device-controls').hidden = true;
     get<HTMLElement>('#grix-cloud-devtools').hidden = true;
     get<HTMLButtonElement>('#grix-cloud-controls-show').classList.add('selected');
     get<HTMLButtonElement>('#grix-cloud-controls-hide').classList.remove('selected');
@@ -351,7 +354,7 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     resolutionSelect.value = '';
     lastConfirmedResolutionPreset = '';
     get<HTMLElement>('#grix-cloud-phone-wrap').style.setProperty('--device-ratio', '9 / 20');
-    get<HTMLElement>('#grix-cloud-viewer-menu').setAttribute('aria-expanded', 'true');
+    get<HTMLElement>('#grix-cloud-viewer-menu').setAttribute('aria-expanded', 'false');
     get<HTMLElement>('#grix-cloud-detail-device').textContent = 'Cloud Android · ' + device.name;
     get<HTMLElement>('#grix-cloud-detail-android').textContent = device.android_release ? 'Android ' + device.android_release : 'Not reported';
     get<HTMLElement>('#grix-cloud-detail-model').textContent = device.device_model
@@ -648,6 +651,7 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
   function clearOAuthVerifier(): void {
     try { sessionStorage.removeItem(GOOGLE_OAUTH_VERIFIER_KEY); } catch { /* Storage may be blocked. */ }
     try { localStorage.removeItem(GOOGLE_OAUTH_VERIFIER_KEY); } catch { /* Storage may be blocked. */ }
+    try { localStorage.removeItem(GOOGLE_OAUTH_PENDING_KEY); } catch { /* Storage may be blocked. */ }
     try {
       document.cookie = encodeURIComponent(GOOGLE_OAUTH_VERIFIER_KEY) + '=; Path=/; Max-Age=0; SameSite=Lax; Secure';
     } catch { /* Cookie storage may be blocked. */ }
@@ -655,24 +659,23 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
 
   function storeOAuthVerifier(verifier: string): void {
     clearOAuthVerifier();
-
+    let stored = false;
     try {
       sessionStorage.setItem(GOOGLE_OAUTH_VERIFIER_KEY, verifier);
-      return;
-    } catch { /* Fall back to the other browser storage mechanisms. */ }
-
+      stored = true;
+    } catch { /* Also persist to origin storage for browser-tab hand-off. */ }
     try {
       localStorage.setItem(GOOGLE_OAUTH_VERIFIER_KEY, verifier);
-      return;
-    } catch { /* Fall back to a short-lived same-site cookie. */ }
-
+      stored = true;
+    } catch { /* Try the short-lived same-site cookie below. */ }
     try {
       document.cookie = encodeURIComponent(GOOGLE_OAUTH_VERIFIER_KEY) + '='
         + encodeURIComponent(verifier) + '; Path=/; Max-Age=300; SameSite=Lax; Secure';
-      if (readOAuthVerifierCookie() === verifier) return;
-    } catch { /* Fall through to a clear browser-storage error. */ }
-
-    throw new Error('This browser is blocking temporary sign-in storage. Enable cookies and site storage for GRIXDroid, then try again.');
+      stored = stored || readOAuthVerifierCookie() === verifier;
+    } catch { /* Keep any storage mechanism that worked. */ }
+    if (!stored) {
+      throw new Error('This browser is blocking temporary sign-in storage. Enable cookies and site storage for GRIXDroid, then try again.');
+    }
   }
 
   function takeOAuthVerifier(): string | null {
@@ -689,7 +692,7 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
   }
 
   async function beginGoogleSignIn(): Promise<void> {
-    if (!configured || busy) return;
+    if (!configured || busy || googleSignInInProgress) return;
 
     const canonicalSite = new URL(GRIXDROID_SITE_URL);
     if (window.location.origin !== canonicalSite.origin) {
@@ -704,6 +707,17 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
       return;
     }
 
+    try {
+      const pendingAt = Number(localStorage.getItem(GOOGLE_OAUTH_PENDING_KEY) || 0);
+      if (pendingAt > 0 && Date.now() - pendingAt < GOOGLE_OAUTH_PENDING_TTL_MS) {
+        setNotice('A Google sign-in is already in progress. Finish that tab or wait a few minutes before starting another.', 'info');
+        return;
+      }
+    } catch {
+      // The per-page guard still prevents duplicate taps when storage is unavailable.
+    }
+
+    googleSignInInProgress = true;
     let stage = 'preparing a secure sign-in challenge';
     googleButton.disabled = true;
     googleButton.textContent = 'Connecting to Google…';
@@ -721,6 +735,7 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
 
       stage = 'saving the temporary sign-in verifier';
       storeOAuthVerifier(verifier);
+      try { localStorage.setItem(GOOGLE_OAUTH_PENDING_KEY, String(Date.now())); } catch { /* The in-memory guard remains active. */ }
 
       stage = 'building the Supabase authorization URL';
       const supabaseOrigin = new URL(SUPABASE_URL);
@@ -738,6 +753,7 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
       window.location.href = authorizeUrl.toString();
     } catch (error) {
       clearOAuthVerifier();
+      googleSignInInProgress = false;
       googleButton.disabled = false;
       googleButton.innerHTML = GOOGLE_ICON_MARKUP + '<span>Continue with Google</span>';
       if (import.meta.env.DEV) {
@@ -761,40 +777,55 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     if (!code && !error) return false;
 
     cleanOAuthCallbackUrl(callbackUrl);
+    googleSignInInProgress = false;
     if (error) {
-      sessionStorage.removeItem(GOOGLE_OAUTH_VERIFIER_KEY);
-      setNotice('Google sign-in was not completed. Please try again.', 'error');
+      clearOAuthVerifier();
+      const expiredState = /OAuth state not found or expired/i.test(error);
+      setNotice(expiredState
+        ? 'This Google sign-in attempt expired or was replaced by another tab. Close extra GRIXDroid tabs and press Continue with Google once.'
+        : 'Google sign-in did not finish. Please start a fresh sign-in attempt.', 'error');
       return true;
     }
     if (!code) {
-      sessionStorage.removeItem(GOOGLE_OAUTH_VERIFIER_KEY);
-      setNotice('Google sign-in could not be completed. Please start again.', 'error');
+      clearOAuthVerifier();
+      setNotice('Google did not return an authorization code. Please start again.', 'error');
       return true;
     }
 
     const verifier = takeOAuthVerifier();
     if (!verifier) {
-      setNotice('Your Google sign-in session expired. Please start again.', 'error');
+      setNotice('The temporary Google sign-in session was not found. Keep GRIXDroid in one browser tab and try again.', 'error');
       return true;
     }
 
     setNotice('Finishing Google sign-in…');
+    let payload: AuthResponse;
     try {
-      const payload = await authRequest('/token?grant_type=pkce', {
+      payload = await authRequest('/token?grant_type=pkce', {
         auth_code: code,
         code_verifier: verifier,
       });
-      if (!acceptSession(payload)) throw new Error('No session was returned.');
-      setSignedIn(payload.user?.email || authSession?.email);
+    } catch (error) {
+      setSignedIn(undefined);
+      setNotice('Google returned to GRIXDroid, but the secure session could not be created: '
+        + (error instanceof Error ? error.message : 'Please start again.'), 'error');
+      return true;
+    }
+    if (!acceptSession(payload)) {
+      setSignedIn(undefined);
+      setNotice('Google returned, but Supabase did not provide a valid account session. Please try again.', 'error');
+      return true;
+    }
+
+    setSignedIn(payload.user?.email || authSession?.email);
+    window.dispatchEvent(new CustomEvent('grixdroid:workspace-ready'));
+    try {
       await loadDeviceOptions();
       await reload();
-      window.dispatchEvent(new CustomEvent('grixdroid:workspace-ready'));
       setNotice('');
-    } catch {
-      authSession = null;
-      try { localStorage.removeItem(SESSION_STORAGE_KEY); } catch { /* Ignore unavailable storage. */ }
-      setSignedIn(undefined);
-      setNotice('Google sign-in could not be completed. Please try again.', 'error');
+    } catch (error) {
+      setNotice('You are signed in. The device list could not refresh: '
+        + (error instanceof Error ? error.message : 'Tap Refresh to try again.'), 'error');
     }
     return true;
   }
@@ -1104,6 +1135,7 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
   get<HTMLButtonElement>('#grix-cloud-viewer-menu').addEventListener('click', () => {
     const settings = get<HTMLElement>('#grix-cloud-session-settings');
     settings.hidden = !settings.hidden;
+    get<HTMLButtonElement>('#grix-cloud-viewer-menu').setAttribute('aria-expanded', String(!settings.hidden));
   });
 
   get<HTMLButtonElement>('#grix-cloud-screenshot').addEventListener('click', () => {
@@ -1305,10 +1337,8 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
       window.dispatchEvent(new CustomEvent('grixdroid:workspace-ready'));
       setNotice('');
     } catch {
-      setNotice('Your session could not be restored. Please sign in again.', 'error');
-      authSession = null;
-      try { localStorage.removeItem(SESSION_STORAGE_KEY); } catch { /* Ignore unavailable storage. */ }
-      setSignedIn(undefined);
+      setNotice('You are signed in, but the workspace data could not refresh. Tap Refresh to try again.', 'error');
+      setSignedIn(authSession?.email);
     }
   })();
 }

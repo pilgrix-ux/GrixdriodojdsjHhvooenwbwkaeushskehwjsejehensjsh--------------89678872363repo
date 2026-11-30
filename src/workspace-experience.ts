@@ -211,7 +211,7 @@ export function mountWorkspaceExperience(): void {
     '      <div class="grix-workspace-page-intro"><div><h2>Settings</h2><p>Manage your account, workspace preferences and local GRIX preview data.</p></div></div>',
     '      <div class="grix-settings-grid">',
     '        <section class="grix-settings-card"><div class="grix-settings-card-heading"><span>ACCOUNT</span><h3>Account & security</h3><p>Your account details and sign-in controls.</p></div><div class="grix-settings-account-row"><span class="grix-settings-account-avatar">G</span><div><small>Signed-in account</small><strong id="grix-settings-email">Account connected</strong></div></div><div id="grix-settings-signout-slot"></div><p class="grix-settings-help">Signing out ends this browser session. Your cloud files and saved account data are not deleted.</p></section>',
-    '        <section class="grix-settings-card"><div class="grix-settings-card-heading"><span>APPEARANCE</span><h3>Workspace preferences</h3><p>Choose how GRIXDroid looks and how new virtual phones start.</p></div><label class="grix-settings-field">Theme<select id="grix-settings-theme"><option value="system">Use device setting</option><option value="light">Light</option><option value="dark">Dark</option></select></label><label class="grix-settings-field">Default GRIX preview display<select id="grix-settings-phone-profile"><option value="standard">Standard · 360 × 800</option><option value="compact">Compact · 320 × 720</option></select></label><label class="grix-settings-toggle"><span><strong>Reduce motion</strong><small>Use fewer animations across the workspace.</small></span><input id="grix-settings-reduce-motion" type="checkbox"></label></section>',
+    '        <section class="grix-settings-card"><div class="grix-settings-card-heading"><span>APPEARANCE</span><h3>Workspace preferences</h3><p>Choose how GRIXDroid looks and how new virtual phones start.</p></div><label class="grix-settings-field">Theme<select id="grix-settings-theme"><option value="system">Use device setting</option><option value="light">Light</option><option value="dark">Dark</option></select></label><label class="grix-settings-field">Default GRIX preview display<select id="grix-settings-phone-profile"><option value="standard">Standard · 360 × 800</option><option value="compact">Compact · 320 × 720</option><option value="desktop">Desktop · 16:10 layout</option></select></label><label class="grix-settings-toggle"><span><strong>Reduce motion</strong><small>Use fewer animations across the workspace.</small></span><input id="grix-settings-reduce-motion" type="checkbox"></label></section>',
     '        <section class="grix-settings-card"><div class="grix-settings-card-heading"><span>STORAGE & DATA</span><h3>GRIX preview storage</h3><p>Browser-only GRIX preview profiles and their files are stored locally in this browser profile.</p></div><div class="grix-settings-data-row"><span>GRIX preview profiles and app data</span><strong id="grix-settings-phone-storage">Calculating…</strong></div><div class="grix-settings-data-row"><span>Browser storage on this site</span><strong id="grix-settings-browser-storage">Checking…</strong></div><button class="grix-workspace-button danger" id="grix-settings-reset-phones" type="button">Reset virtual phone data</button><p class="grix-settings-help">This removes local GRIX virtual phones, their notes, tasks and saved files for this account in this browser. It does not delete cloud Android devices or your APK library.</p></section>',
     '        <section class="grix-settings-card"><div class="grix-settings-card-heading"><span>ABOUT</span><h3>GRIXDroid</h3><p>GRIX OS 0.1 · Browser-only app preview.</p></div><div class="grix-settings-data-row"><span>Runtime</span><strong>GRIX Native · Web</strong></div><div class="grix-settings-data-row"><span>Android APK compatibility</span><strong>In development</strong></div><p class="grix-settings-help">GRIX apps run inside the custom runtime. Existing Android APKs require a separate compatibility layer and are not guaranteed to run here.</p></section>',
     '      </div>',
@@ -644,7 +644,7 @@ export function mountWorkspaceExperience(): void {
 
   type LocalWorkspacePreferences = {
     theme: 'system' | 'light' | 'dark';
-    defaultPhoneProfile: 'standard' | 'compact';
+    defaultPhoneProfile: 'standard' | 'compact' | 'desktop';
     reduceMotion: boolean;
   };
 
@@ -668,13 +668,19 @@ export function mountWorkspaceExperience(): void {
     return 'grixdroid.workspace-settings.v1:' + currentWorkspaceUserId();
   }
 
+  function workspacePageKey(): string {
+    return 'grixdroid.workspace.active-page.v1:' + currentWorkspaceUserId();
+  }
+
   function readWorkspacePreferences(): LocalWorkspacePreferences {
     const defaults: LocalWorkspacePreferences = { theme: 'system', defaultPhoneProfile: 'standard', reduceMotion: false };
     try {
       const saved = JSON.parse(localStorage.getItem(preferencesKey()) || '{}') as Partial<LocalWorkspacePreferences>;
       return {
         theme: saved.theme === 'dark' || saved.theme === 'light' ? saved.theme : 'system',
-        defaultPhoneProfile: saved.defaultPhoneProfile === 'compact' ? 'compact' : 'standard',
+        defaultPhoneProfile: saved.defaultPhoneProfile === 'desktop' || saved.defaultPhoneProfile === 'compact'
+          ? saved.defaultPhoneProfile
+          : 'standard',
         reduceMotion: saved.reduceMotion === true,
       };
     } catch {
@@ -719,7 +725,9 @@ export function mountWorkspaceExperience(): void {
       applyWorkspacePreferences();
     });
     settingsPhoneProfile.addEventListener('change', () => {
-      workspacePreferences.defaultPhoneProfile = settingsPhoneProfile.value === 'compact' ? 'compact' : 'standard';
+      workspacePreferences.defaultPhoneProfile = settingsPhoneProfile.value === 'desktop' || settingsPhoneProfile.value === 'compact'
+        ? settingsPhoneProfile.value
+        : 'standard';
       saveWorkspacePreferences();
     });
     settingsReduceMotion.addEventListener('change', () => {
@@ -781,6 +789,7 @@ export function mountWorkspaceExperience(): void {
     for (const panel of pages) panel.hidden = panel.dataset.pagePanel !== page;
     const titles: Record<string, string> = { apps: 'Apps', 'virtual-phones': 'GRIX Preview', sandbox: 'Android Devices', sessions: 'Session History', settings: 'Settings' };
     if (pageTitle) pageTitle.textContent = titles[page] || 'Workspace';
+    try { localStorage.setItem(workspacePageKey(), page); } catch { /* Keep navigation usable when storage is blocked. */ }
     if (page === 'virtual-phones') phoneWorkspace?.refreshForAccount();
     if (page === 'settings') void refreshSettingsStorage();
     if (dashboard?.hidden === false && page === 'apps') {
@@ -873,5 +882,12 @@ export function mountWorkspaceExperience(): void {
   loadLocalOrganization();
   renderGroupFilters();
   setupWorkspaceSettings();
-  switchPage('sandbox');
+  let initialPage = 'sandbox';
+  try {
+    const savedPage = localStorage.getItem(workspacePageKey()) || '';
+    if (['apps', 'sandbox', 'virtual-phones', 'sessions', 'settings'].includes(savedPage)) initialPage = savedPage;
+  } catch {
+    // Open the Android workspace when navigation persistence is unavailable.
+  }
+  switchPage(initialPage);
 }

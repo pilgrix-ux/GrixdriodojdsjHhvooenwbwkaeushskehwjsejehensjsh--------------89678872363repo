@@ -1506,3 +1506,20 @@ body::before { display: none; }
     max-height: 84dvh;
   }
 }
+
+
+.grix-appetize-settings[hidden],
+.grix-appetize-controls[hidden] { display: none !important; }
+.grix-appetize-phone-frame {
+  max-height: min(78dvh, 820px);
+  box-sizing: border-box;
+}
+.grix-appetize-phone-frame video { object-fit: contain; }
+@media (max-width: 760px) {
+  .grix-appetize-phone-frame { max-height: min(70dvh, 680px); }
+  .grix-appetize-device-stage { align-items: center; }
+}
+@media (max-width: 420px) {
+  .grix-appetize-phone-frame { width: min(100%, 275px); max-height: min(68dvh, 620px); }
+  .grix-appetize-controls[hidden] { display: none !important; }
+}

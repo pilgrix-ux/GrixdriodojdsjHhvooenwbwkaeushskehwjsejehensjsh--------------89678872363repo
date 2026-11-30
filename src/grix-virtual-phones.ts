@@ -320,27 +320,23 @@ function evaluateExpression(source: string): number {
 
 export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPhoneWorkspace {
   page.innerHTML = [
-    '<header class="grix-vphone-appbar">',
-    '  <div class="grix-vphone-appbar-brand"><span class="grix-vphone-brand-mark">G</span><span class="grix-vphone-save-state" id="grix-vphone-save-state" role="status">Saved</span></div>',
-    '  <div class="grix-vphone-menu-wrap">',
-    '    <button class="grix-vphone-menu-button" id="grix-vphone-menu-button" type="button" aria-label="Open phone menu" aria-haspopup="menu" aria-expanded="false"><span></span><span></span><span></span></button>',
-    '    <div class="grix-vphone-menu-panel" id="grix-vphone-menu-panel" role="menu" hidden>',
-    '      <button type="button" role="menuitem" id="grix-vphone-create"><span>＋</span> New phone</button>',
-    '      <button type="button" role="menuitem" id="grix-vphone-manage"><span>▣</span> My phones</button>',
-    '      <div class="grix-vphone-menu-divider"></div>',
-    '      <button type="button" role="menuitem" id="grix-vphone-rotate"><span>↻</span> Rotate display</button>',
-    '      <button type="button" role="menuitem" id="grix-vphone-home"><span>⌂</span> Home screen</button>',
-    '      <button type="button" role="menuitem" id="grix-vphone-open-settings"><span>⚙</span> Phone settings</button>',
-    '    </div>',
+    '<div class="grix-vphone-menu-wrap">',
+    '  <button class="grix-vphone-menu-button" id="grix-vphone-menu-button" type="button" aria-label="Open GRIX menu" aria-haspopup="menu" aria-expanded="false"><span></span><span></span><span></span></button>',
+    '  <div class="grix-vphone-menu-panel" id="grix-vphone-menu-panel" role="menu" aria-label="GRIX phone menu" hidden>',
+    '    <button type="button" role="menuitem" id="grix-vphone-manage"><span>▣</span> My phones</button>',
+    '    <button type="button" role="menuitem" id="grix-vphone-create"><span>＋</span> New phone</button>',
+    '    <div class="grix-vphone-menu-divider"></div>',
+    '    <button type="button" role="menuitem" id="grix-vphone-open-settings"><span>⚙</span> Settings</button>',
     '  </div>',
-    '</header>',
+    '</div>',
     '<div class="grix-vphone-workspace">',
     '  <section class="grix-vphone-stage">',
-    '    <div class="grix-vphone-stage-header"><div><strong id="grix-vphone-selected-name">GRIX Phone 01</strong><span id="grix-vphone-selected-profile">Standard display</span></div></div>',
+    '    <div class="grix-vphone-stage-header"><div><strong id="grix-vphone-selected-name">GRIX Phone 01</strong><span id="grix-vphone-selected-profile">Standard phone</span></div></div>',
     '    <div class="grix-vphone-device-area"><div class="grix-vphone-frame" id="grix-vphone-frame"><div class="grix-vphone-speaker"></div><div class="grix-vphone-screen" id="grix-vphone-screen" role="application" aria-label="GRIX virtual phone screen"></div></div></div>',
     '  </section>',
-    '  <aside class="grix-vphone-manager" id="grix-vphone-manager">',
-    '    <div class="grix-vphone-manager-head"><div><span class="grix-vphone-eyebrow">DEVICES</span><h3>My phones</h3></div><div class="grix-vphone-manager-head-actions"><span id="grix-vphone-count">1 device</span><button class="grix-vphone-manager-close" id="grix-vphone-manager-close" type="button" aria-label="Close phones">×</button></div></div>',
+    '  <button class="grix-vphone-manager-backdrop" id="grix-vphone-manager-backdrop" type="button" aria-label="Close phone list" hidden></button>',
+    '  <aside class="grix-vphone-manager" id="grix-vphone-manager" hidden>',
+    '    <div class="grix-vphone-manager-head"><div><span class="grix-vphone-eyebrow">DEVICES</span><h3>My phones</h3></div><div class="grix-vphone-manager-head-actions"><span id="grix-vphone-count">1 phone</span><button class="grix-vphone-manager-close" id="grix-vphone-manager-close" type="button" aria-label="Close phones">×</button></div></div>',
     '    <div class="grix-vphone-list" id="grix-vphone-list"></div>',
     '  </aside>',
     '</div>',
@@ -352,18 +348,17 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
   const selectedName = page.querySelector<HTMLElement>('#grix-vphone-selected-name')!;
   const selectedProfile = page.querySelector<HTMLElement>('#grix-vphone-selected-profile')!;
   const count = page.querySelector<HTMLElement>('#grix-vphone-count')!;
-  const saveState = page.querySelector<HTMLElement>('#grix-vphone-save-state')!;
-  const workspace = page.querySelector<HTMLElement>('.grix-vphone-workspace')!;
   const menuButton = page.querySelector<HTMLButtonElement>('#grix-vphone-menu-button')!;
   const menuPanel = page.querySelector<HTMLElement>('#grix-vphone-menu-panel')!;
-   let accountId = currentAccountId();
+  const manager = page.querySelector<HTMLElement>('#grix-vphone-manager')!;
+  const managerBackdrop = page.querySelector<HTMLButtonElement>('#grix-vphone-manager-backdrop')!;
+  let accountId = currentAccountId();
   let menuOpen = false;
-  const phoneQuery = window.matchMedia('(max-width: 760px)');
-  let managerOpen = !phoneQuery.matches;
-  if (phoneQuery.matches) workspace.classList.add('phone-list-closed');
+  let managerOpen = false;
   let phones: GrixPhone[] = [];
   let activePhoneId = '';
   let activeApp: GrixAppId | null = null;
+  let activeSettingsSection: 'home' | 'display' | 'wallpaper' | 'about' = 'home';
   let orientation: 'portrait' | 'landscape' = 'portrait';
   let quickSettingsOpen = false;
   let calculatorExpression = '';
@@ -466,10 +461,7 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
         quickSettingsOpen = false;
         orientation = phone.displayProfile === 'desktop' ? 'landscape' : 'portrait';
         persistViewState();
-        managerOpen = !phoneQuery.matches;
-        workspace.classList.toggle('phone-list-closed', phoneQuery.matches);
-        workspace.classList.toggle('phone-list-open', false);
-        workspace.classList.toggle('phone-list-collapsed-desktop', !managerOpen && !phoneQuery.matches);
+        setPhoneManager(false);
         render();
       });
       row.append(button);
@@ -503,46 +495,24 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
 
   function renderQuickSettings(phone: GrixPhone): HTMLElement {
     const panel = element('section', 'grix-vphone-quick-settings');
-    panel.setAttribute('aria-label', 'Quick settings');
+    panel.setAttribute('aria-label', 'Quick controls');
     const heading = element('div', 'grix-vphone-quick-heading');
     const headingCopy = element('div');
-    headingCopy.append(element('span', 'grix-vphone-quick-kicker', 'GRIX CONTROL CENTRE'));
+    headingCopy.append(element('span', 'grix-vphone-quick-kicker', 'GRIX CONTROLS'));
     headingCopy.append(element('strong', '', new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'short', day: 'numeric' }).format(new Date())));
-    const openSettings = element('button', 'grix-vphone-quick-settings-link', 'Settings');
+    const openSettings = element('button', 'grix-vphone-quick-settings-link', 'All settings');
     openSettings.type = 'button';
     openSettings.addEventListener('click', () => {
       quickSettingsOpen = false;
       activeApp = 'settings';
+      activeSettingsSection = 'home';
       persistViewState();
       renderPhone();
     });
     heading.append(headingCopy, openSettings);
-    const toggles = element('div', 'grix-vphone-quick-grid');
-    const options: Array<{ key: keyof GrixQuickSettings; label: string; icon: string }> = [
-      { key: 'wifi', label: 'Wi-Fi', icon: '⌁' },
-      { key: 'bluetooth', label: 'Bluetooth', icon: 'ᛒ' },
-      { key: 'airplaneMode', label: 'Airplane', icon: '✈' },
-      { key: 'location', label: 'Location', icon: '⌖' },
-      { key: 'hotspot', label: 'Hotspot', icon: '◉' },
-      { key: 'batterySaver', label: 'Battery saver', icon: 'ϟ' },
-      { key: 'doNotDisturb', label: 'Do not disturb', icon: '☾' },
-      { key: 'autoRotate', label: 'Auto-rotate', icon: '↻' },
-    ];
-    for (const option of options) {
-      const enabled = phone.quickSettings[option.key];
-      const button = element('button', 'grix-vphone-quick-toggle' + (enabled ? ' enabled' : ''));
-      button.type = 'button';
-      button.setAttribute('aria-pressed', String(enabled));
-      button.append(element('span', 'grix-vphone-quick-icon', option.icon), element('span', 'grix-vphone-quick-label', option.label));
-      button.addEventListener('click', () => {
-        phone.quickSettings[option.key] = !phone.quickSettings[option.key];
-        persistPhones();
-        renderPhone();
-      });
-      toggles.append(button);
-    }
+
     const brightness = element('label', 'grix-vphone-brightness');
-    const brightnessHead = element('span', '', 'Display brightness');
+    const brightnessHead = element('span', '', 'Brightness');
     const brightnessValue = element('strong', '', phone.brightness + '%');
     const brightnessRange = element('input') as HTMLInputElement;
     brightnessRange.type = 'range';
@@ -557,8 +527,28 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
       persistPhones();
     });
     brightness.append(brightnessHead, brightnessValue, brightnessRange);
-    const hint = element('p', 'grix-vphone-quick-note', 'These controls personalize this GRIX preview. They do not change radios or system settings on a separate Android device.');
-    panel.append(heading, toggles, brightness, hint);
+
+    const mode = element('div', 'grix-vphone-quick-mode');
+    mode.append(element('span', 'grix-vphone-quick-kicker', 'SCREEN LAYOUT'));
+    const modes = element('div', 'grix-vphone-quick-mode-buttons');
+    for (const option of [
+      { value: 'standard', label: 'Phone' },
+      { value: 'desktop', label: 'Desktop' },
+    ] as const) {
+      const button = element('button', 'grix-vphone-quick-mode-button' + (phone.displayProfile === option.value ? ' active' : ''), option.label);
+      button.type = 'button';
+      button.setAttribute('aria-pressed', String(phone.displayProfile === option.value));
+      button.addEventListener('click', () => {
+        phone.displayProfile = option.value;
+        orientation = option.value === 'desktop' ? 'landscape' : 'portrait';
+        persistPhones();
+        persistViewState();
+        renderPhone();
+      });
+      modes.append(button);
+    }
+    mode.append(modes);
+    panel.append(heading, brightness, mode);
     return panel;
   }
 
@@ -749,110 +739,150 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
   }
 
   function renderSettings(content: HTMLElement, phone: GrixPhone): void {
-    content.append(element('p', 'grix-vphone-app-caption', 'Your phone, your layout. Changes are saved separately for each GRIX phone.'));
-    const nameLabel = element('label', 'grix-vphone-field-label', 'Device name');
+    content.classList.add('grix-os-settings');
+    const pageTitle = activeSettingsSection === 'display' ? 'Display'
+      : activeSettingsSection === 'wallpaper' ? 'Wallpaper'
+      : activeSettingsSection === 'about' ? 'About phone'
+      : 'Settings';
+
+    if (activeSettingsSection !== 'home') {
+      const detailHeader = element('div', 'grix-os-settings-detail-header');
+      const back = element('button', 'grix-os-settings-back', '‹');
+      back.type = 'button';
+      back.setAttribute('aria-label', 'Back to Settings');
+      back.addEventListener('click', () => {
+        activeSettingsSection = 'home';
+        renderPhone();
+      });
+      detailHeader.append(back, element('strong', '', pageTitle));
+      content.append(detailHeader);
+    } else {
+      const profile = element('div', 'grix-os-settings-profile');
+      const avatar = element('span', 'grix-os-settings-avatar', 'G');
+      const identity = element('span', 'grix-os-settings-identity');
+      identity.append(element('strong', '', phone.name), element('small', '', 'GRIX phone · GRIX OS'));
+      profile.append(avatar, identity);
+      content.append(profile, element('p', 'grix-os-settings-caption', 'Device preferences'));
+    }
+
+    const makeRow = (icon: string, title: string, summary: string, action: () => void): HTMLButtonElement => {
+      const row = element('button', 'grix-os-settings-row') as HTMLButtonElement;
+      row.type = 'button';
+      const glyph = element('span', 'grix-os-settings-row-icon', icon);
+      const copy = element('span', 'grix-os-settings-row-copy');
+      copy.append(element('strong', '', title), element('small', '', summary));
+      row.append(glyph, copy, element('span', 'grix-os-settings-chevron', '›'));
+      row.addEventListener('click', action);
+      return row;
+    };
+
+    if (activeSettingsSection === 'home') {
+      const group = element('div', 'grix-os-settings-group');
+      group.append(element('span', 'grix-os-settings-group-title', 'DEVICE'));
+      group.append(
+        makeRow('☼', 'Display', 'Brightness and screen layout', () => { activeSettingsSection = 'display'; renderPhone(); }),
+        makeRow('◈', 'Wallpaper', 'Choose your phone background', () => { activeSettingsSection = 'wallpaper'; renderPhone(); }),
+      );
+      group.append(element('span', 'grix-os-settings-group-title grix-os-settings-group-spaced', 'SYSTEM'));
+      group.append(makeRow('ⓘ', 'About phone', 'Device name and software details', () => { activeSettingsSection = 'about'; renderPhone(); }));
+      content.append(group);
+      return;
+    }
+
+    if (activeSettingsSection === 'display') {
+      const brightnessGroup = element('section', 'grix-os-settings-control');
+      const brightnessHead = element('div', 'grix-os-settings-control-head');
+      brightnessHead.append(element('strong', '', 'Brightness'), element('span', '', phone.brightness + '%'));
+      const brightnessRange = element('input') as HTMLInputElement;
+      brightnessRange.type = 'range';
+      brightnessRange.min = '35';
+      brightnessRange.max = '100';
+      brightnessRange.value = String(phone.brightness);
+      brightnessRange.setAttribute('aria-label', 'Display brightness');
+      brightnessRange.addEventListener('input', () => {
+        phone.brightness = Number(brightnessRange.value);
+        brightnessHead.querySelector('span')!.textContent = phone.brightness + '%';
+        screen.style.setProperty('--phone-brightness', String(phone.brightness / 100));
+        persistPhones();
+      });
+      brightnessGroup.append(brightnessHead, brightnessRange);
+
+      const modeGroup = element('section', 'grix-os-settings-control');
+      modeGroup.append(element('strong', '', 'Screen layout'));
+      modeGroup.append(element('p', 'grix-os-settings-helper', 'Phone mode keeps the portrait screen. Desktop mode uses a wide 16:10 layout.'));
+      const modes = element('div', 'grix-os-settings-choice-row');
+      for (const option of [
+        { value: 'standard', title: 'Phone', description: 'Portrait' },
+        { value: 'desktop', title: 'Desktop', description: '16:10 wide' },
+      ] as const) {
+        const choice = element('button', 'grix-os-settings-choice' + (phone.displayProfile === option.value ? ' active' : ''));
+        choice.type = 'button';
+        choice.setAttribute('aria-pressed', String(phone.displayProfile === option.value));
+        choice.append(element('strong', '', option.title), element('small', '', option.description));
+        choice.addEventListener('click', () => {
+          phone.displayProfile = option.value;
+          orientation = option.value === 'desktop' ? 'landscape' : 'portrait';
+          persistPhones();
+          persistViewState();
+          renderPhoneList();
+          renderPhone();
+        });
+        modes.append(choice);
+      }
+      modeGroup.append(modes);
+      content.append(brightnessGroup, modeGroup);
+      return;
+    }
+
+    if (activeSettingsSection === 'wallpaper') {
+      const wallpaperGroup = element('section', 'grix-os-settings-control');
+      wallpaperGroup.append(element('strong', '', 'Choose a wallpaper'));
+      const wallpapers = element('div', 'grix-os-wallpaper-grid');
+      const names: Record<GrixPhone['wallpaper'], string> = { aurora: 'Aurora', sunset: 'Sunset', midnight: 'Midnight' };
+      for (const choice of ['aurora', 'sunset', 'midnight'] as const) {
+        const button = element('button', 'grix-os-wallpaper-choice wallpaper-' + choice + (phone.wallpaper === choice ? ' selected' : ''));
+        button.type = 'button';
+        button.setAttribute('aria-pressed', String(phone.wallpaper === choice));
+        button.append(element('span', 'grix-os-wallpaper-preview'), element('strong', '', names[choice]));
+        button.addEventListener('click', () => {
+          phone.wallpaper = choice;
+          persistPhones();
+          renderPhoneList();
+          renderPhone();
+        });
+        wallpapers.append(button);
+      }
+      wallpaperGroup.append(wallpapers);
+      content.append(wallpaperGroup);
+      return;
+    }
+
+    const nameGroup = element('section', 'grix-os-settings-control');
+    nameGroup.append(element('strong', '', 'Device name'));
     const nameInput = element('input', 'grix-vphone-field') as HTMLInputElement;
     nameInput.value = phone.name;
     nameInput.maxLength = 36;
+    nameInput.autocomplete = 'off';
     nameInput.addEventListener('change', () => {
       phone.name = nameInput.value.trim().slice(0, 36) || 'GRIX Phone';
       persistPhones();
       renderPhoneList();
-      selectedName.textContent = phone.name;
-    });
-    nameLabel.append(nameInput);
-
-    const profileLabel = element('label', 'grix-vphone-field-label', 'Display mode');
-    const profileSelect = element('select', 'grix-vphone-field') as HTMLSelectElement;
-    for (const [value, label] of [
-      ['standard', 'Phone · 360 × 800'],
-      ['compact', 'Compact phone · 320 × 720'],
-      ['desktop', 'Desktop mode · 16:10'],
-    ]) {
-      const option = element('option', '', label) as HTMLOptionElement;
-      option.value = value;
-      profileSelect.append(option);
-    }
-    profileSelect.value = phone.displayProfile;
-    profileSelect.addEventListener('change', () => {
-      phone.displayProfile = profileSelect.value === 'desktop' || profileSelect.value === 'compact'
-        ? profileSelect.value
-        : 'standard';
-      orientation = phone.displayProfile === 'desktop' ? 'landscape' : 'portrait';
-      selectedProfile.textContent = phone.displayProfile === 'desktop'
-        ? 'GRIX OS · Desktop layout'
-        : phone.displayProfile === 'compact' ? 'GRIX OS · Compact display' : 'GRIX OS · Standard display';
-      persistPhones();
-      persistViewState();
       renderPhone();
     });
-    profileLabel.append(profileSelect);
-    content.append(nameLabel, profileLabel);
+    nameGroup.append(nameInput);
 
-    content.append(element('span', 'grix-vphone-inline-hint', 'Display brightness'));
-    const brightnessLabel = element('label', 'grix-vphone-brightness grix-vphone-brightness-settings');
-    const brightnessValue = element('strong', '', phone.brightness + '%');
-    const brightnessRange = element('input') as HTMLInputElement;
-    brightnessRange.type = 'range';
-    brightnessRange.min = '35';
-    brightnessRange.max = '100';
-    brightnessRange.value = String(phone.brightness);
-    brightnessRange.setAttribute('aria-label', 'Display brightness');
-    brightnessRange.addEventListener('input', () => {
-      phone.brightness = Number(brightnessRange.value);
-      brightnessValue.textContent = phone.brightness + '%';
-      screen.style.setProperty('--phone-brightness', String(phone.brightness / 100));
-      persistPhones();
-    });
-    brightnessLabel.append(brightnessRange, brightnessValue);
-    content.append(brightnessLabel);
-
-    content.append(element('span', 'grix-vphone-inline-hint', 'Quick settings'));
-    const toggles = element('div', 'grix-vphone-settings-toggles');
-    const toggleOptions: Array<{ key: keyof GrixQuickSettings; label: string; icon: string }> = [
-      { key: 'wifi', label: 'Wi-Fi', icon: '⌁' },
-      { key: 'bluetooth', label: 'Bluetooth', icon: 'ᛒ' },
-      { key: 'airplaneMode', label: 'Airplane mode', icon: '✈' },
-      { key: 'location', label: 'Location', icon: '⌖' },
-      { key: 'hotspot', label: 'Hotspot', icon: '◉' },
-      { key: 'batterySaver', label: 'Battery saver', icon: 'ϟ' },
-      { key: 'doNotDisturb', label: 'Do not disturb', icon: '☾' },
-      { key: 'autoRotate', label: 'Auto-rotate', icon: '↻' },
-    ];
-    for (const option of toggleOptions) {
-      const enabled = phone.quickSettings[option.key];
-      const button = element('button', 'grix-vphone-setting-toggle' + (enabled ? ' enabled' : ''));
-      button.type = 'button';
-      button.setAttribute('aria-pressed', String(enabled));
-      button.append(element('span', 'grix-vphone-setting-toggle-icon', option.icon), element('span', '', option.label));
-      button.addEventListener('click', () => {
-        phone.quickSettings[option.key] = !phone.quickSettings[option.key];
-        persistPhones();
-        renderPhone();
-      });
-      toggles.append(button);
+    const aboutGroup = element('section', 'grix-os-settings-control grix-os-about-list');
+    for (const [label, value] of [
+      ['Device', 'GRIX Virtual Phone'],
+      ['Operating system', 'GRIX OS'],
+      ['Version', '0.1'],
+      ['Runtime', 'GRIX browser environment'],
+    ]) {
+      const row = element('div', 'grix-os-about-row');
+      row.append(element('span', '', label), element('strong', '', value));
+      aboutGroup.append(row);
     }
-    content.append(toggles);
-
-    content.append(element('span', 'grix-vphone-inline-hint', 'Wallpaper'));
-    const wallpapers = element('div', 'grix-vphone-wallpaper-options');
-    for (const choice of ['aurora', 'sunset', 'midnight'] as const) {
-      const button = element('button', 'grix-vphone-wallpaper-choice wallpaper-' + choice + (phone.wallpaper === choice ? ' selected' : ''));
-      button.type = 'button';
-      button.setAttribute('aria-label', choice + ' wallpaper');
-      button.title = choice;
-      button.addEventListener('click', () => {
-        phone.wallpaper = choice;
-        persistPhones();
-        renderPhone();
-      });
-      wallpapers.append(button);
-    }
-    content.append(wallpapers, element('p', 'grix-vphone-inline-hint', 'GRIX settings apply to this GRIX preview profile. Android system radios and OS-level settings require the Android device runtime.'));
-    const restart = element('button', 'grix-vphone-small-button', 'Return to home screen');
-    restart.type = 'button';
-    restart.addEventListener('click', goHome);
-    content.append(restart);
+    content.append(nameGroup, aboutGroup);
   }
 
   function renderTasks(content: HTMLElement, phone: GrixPhone): void {
@@ -932,6 +962,7 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
     } else {
       activeApp = appId;
     }
+    if (appId === 'settings') activeSettingsSection = 'home';
     quickSettingsOpen = false;
     calculatorExpression = '';
     persistViewState();
@@ -1022,6 +1053,7 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
       if (activePhoneId === phoneId) {
         activePhoneId = phones[0].id;
         activeApp = null;
+        activeSettingsSection = 'home';
         quickSettingsOpen = false;
       }
       persistPhones();
@@ -1034,21 +1066,21 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
     menuOpen = false;
     menuPanel.hidden = true;
     menuButton.setAttribute('aria-expanded', 'false');
-    menuButton.setAttribute('aria-label', 'Open phone menu');
+    menuButton.setAttribute('aria-label', 'Open GRIX menu');
   }
 
   function setPhoneMenu(open: boolean): void {
     menuOpen = open;
     menuPanel.hidden = !open;
     menuButton.setAttribute('aria-expanded', String(open));
-    menuButton.setAttribute('aria-label', open ? 'Close phone menu' : 'Open phone menu');
+    menuButton.setAttribute('aria-label', open ? 'Close GRIX menu' : 'Open GRIX menu');
   }
 
-  function togglePhoneManager(): void {
-    managerOpen = !managerOpen;
-    workspace.classList.toggle('phone-list-closed', phoneQuery.matches && !managerOpen);
-    workspace.classList.toggle('phone-list-open', phoneQuery.matches && managerOpen);
-    workspace.classList.toggle('phone-list-collapsed-desktop', !phoneQuery.matches && !managerOpen);
+  function setPhoneManager(open: boolean): void {
+    managerOpen = open;
+    manager.hidden = !open;
+    managerBackdrop.hidden = !open;
+    if (open) closePhoneMenu();
   }
 
   menuButton.addEventListener('click', () => setPhoneMenu(!menuOpen));
@@ -1057,36 +1089,14 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
     addPhone();
   });
   page.querySelector<HTMLButtonElement>('#grix-vphone-manage')?.addEventListener('click', () => {
-    closePhoneMenu();
-    togglePhoneManager();
-  });
-  page.querySelector<HTMLButtonElement>('#grix-vphone-rotate')?.addEventListener('click', () => {
-    closePhoneMenu();
-    orientation = orientation === 'portrait' ? 'landscape' : 'portrait';
-    if (activePhone().displayProfile === 'desktop' && orientation === 'portrait') activePhone().displayProfile = 'standard';
-    persistPhones();
-    persistViewState();
-    renderPhone();
-  });
-  page.querySelector<HTMLButtonElement>('#grix-vphone-home')?.addEventListener('click', () => {
-    closePhoneMenu();
-    goHome();
+    setPhoneManager(!managerOpen);
   });
   page.querySelector<HTMLButtonElement>('#grix-vphone-open-settings')?.addEventListener('click', () => {
     closePhoneMenu();
     openApp('settings');
   });
-  page.querySelector<HTMLButtonElement>('#grix-vphone-manager-close')?.addEventListener('click', () => {
-    managerOpen = false;
-    workspace.classList.add('phone-list-closed');
-    workspace.classList.remove('phone-list-open', 'phone-list-collapsed-desktop');
-  });
-  phoneQuery.addEventListener('change', (event) => {
-    const isSmall = (event as MediaQueryListEvent).matches;
-    workspace.classList.toggle('phone-list-closed', isSmall && !managerOpen);
-    workspace.classList.toggle('phone-list-open', isSmall && managerOpen);
-    workspace.classList.toggle('phone-list-collapsed-desktop', !isSmall && !managerOpen);
-  });
+  page.querySelector<HTMLButtonElement>('#grix-vphone-manager-close')?.addEventListener('click', () => setPhoneManager(false));
+  managerBackdrop.addEventListener('click', () => setPhoneManager(false));
   page.addEventListener('click', (event) => {
     const target = event.target;
     if (!(target instanceof Node)) return;
@@ -1095,10 +1105,7 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
   page.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
       closePhoneMenu();
-      managerOpen = !phoneQuery.matches;
-      workspace.classList.toggle('phone-list-closed', phoneQuery.matches);
-      workspace.classList.remove('phone-list-open');
-      workspace.classList.toggle('phone-list-collapsed-desktop', !phoneQuery.matches && !managerOpen);
+      setPhoneManager(false);
     }
   });
 

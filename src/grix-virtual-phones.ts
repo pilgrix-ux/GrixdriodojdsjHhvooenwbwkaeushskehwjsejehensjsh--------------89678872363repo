@@ -506,6 +506,41 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
     });
     heading.append(headingCopy, openSettings);
 
+    const toggles = element('div', 'grix-vphone-quick-grid');
+    const quickItems: Array<{ key: keyof GrixQuickSettings; label: string; icon: string }> = [
+      { key: 'wifi', label: 'Wi-Fi', icon: '◉' },
+      { key: 'bluetooth', label: 'Bluetooth', icon: 'ᛒ' },
+      { key: 'airplaneMode', label: 'Airplane mode', icon: '✈' },
+      { key: 'location', label: 'Location', icon: '⌖' },
+      { key: 'hotspot', label: 'Hotspot', icon: '⌁' },
+      { key: 'batterySaver', label: 'Battery saver', icon: '▰' },
+      { key: 'doNotDisturb', label: 'Do not disturb', icon: '☾' },
+      { key: 'autoRotate', label: 'Auto-rotate', icon: '↻' },
+    ];
+    for (const item of quickItems) {
+      const enabled = phone.quickSettings[item.key];
+      const toggle = element('button', 'grix-vphone-quick-toggle' + (enabled ? ' enabled' : ''));
+      toggle.type = 'button';
+      toggle.setAttribute('aria-pressed', String(enabled));
+      toggle.append(
+        element('span', 'grix-vphone-quick-icon', item.icon),
+        element('span', 'grix-vphone-quick-label', item.label),
+      );
+      toggle.addEventListener('click', () => {
+        phone.quickSettings[item.key] = !phone.quickSettings[item.key];
+        if (item.key === 'airplaneMode' && phone.quickSettings.airplaneMode) {
+          phone.quickSettings.wifi = false;
+          phone.quickSettings.hotspot = false;
+        }
+        if (item.key === 'wifi' && phone.quickSettings.wifi) {
+          phone.quickSettings.airplaneMode = false;
+        }
+        persistPhones();
+        renderPhone();
+      });
+      toggles.append(toggle);
+    }
+
     const brightness = element('label', 'grix-vphone-brightness');
     const brightnessHead = element('span', '', 'Brightness');
     const brightnessValue = element('strong', '', phone.brightness + '%');
@@ -543,7 +578,7 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
       modes.append(button);
     }
     mode.append(modes);
-    panel.append(heading, brightness, mode);
+    panel.append(heading, toggles, brightness, mode, element('p', 'grix-vphone-quick-note', 'Saved virtual-device preferences. Radio and network behavior depends on the connected runtime.'));
     return panel;
   }
 

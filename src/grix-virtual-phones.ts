@@ -774,10 +774,14 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
       },
       persistPhone: persistPhones,
       refresh() {
+        const previousSettings = screen.querySelector<HTMLElement>('.grix-os-settings');
+        const previousScrollTop = previousSettings?.scrollTop ?? 0;
         persistPhones();
         persistViewState();
         renderPhoneList();
         renderPhone();
+        const nextSettings = screen.querySelector<HTMLElement>('.grix-os-settings');
+        if (nextSettings) nextSettings.scrollTop = previousScrollTop;
       },
       setDisplayProfile(profile) {
         phone.displayProfile = profile;

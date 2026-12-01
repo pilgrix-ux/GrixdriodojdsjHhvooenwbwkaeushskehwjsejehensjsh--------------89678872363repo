@@ -68,6 +68,7 @@ const ANDROID_VERSION_LABELS: Record<string, string> = {
   '14': 'Android 14',
   '15': 'Android 15',
   '16': 'Android 16',
+  '17': 'Android 17',
 };
 const DEVICE_MODEL_LABELS: Record<string, string> = {
   pixel_6: 'Google Pixel 6',
@@ -1036,7 +1037,7 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
       const versions = [...new Set(availableTargets
         .filter((target) => target.device_model === model)
         .map((target) => target.android_version))]
-        .sort((a, b) => ['12', '12L', '13', '14', '15', '16'].indexOf(a) - ['12', '12L', '13', '14', '15', '16'].indexOf(b));
+        .sort((a, b) => ['12', '12L', '13', '14', '15', '16', '17'].indexOf(a) - ['12', '12L', '13', '14', '15', '16', '17'].indexOf(b));
       const available = versions.length > 0;
       const selected = modelSelect.value === model;
       const family = model.startsWith('pixel_') ? 'pixel'
@@ -1106,7 +1107,7 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     const targetStatus = get<HTMLElement>('#grix-cloud-target-status');
     const selectedModel = modelSelect.value || 'pixel_7';
     const selectedVersion = versionSelect.value || '15';
-    const versions = ['12', '12L', '13', '14', '15', '16'];
+    const versions = ['12', '12L', '13', '14', '15', '16', '17'];
     const models = Object.keys(DEVICE_MODEL_LABELS);
 
     modelSelect.replaceChildren();

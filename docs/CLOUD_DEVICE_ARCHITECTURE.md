@@ -118,28 +118,28 @@ The worker host needs Node.js 20+, Android SDK Command-line Tools, Android Emula
 
 For the full Android 12, 12L, 13, 14, 15 and 16 matrix, run this on the persistent worker host:
 
-\`\`\`bash
+```bash
 ANDROID_SDK_ROOT=/opt/android-sdk \
 GRIXDROID_ANDROID_API_LEVELS=31,32,33,34,35,36 \
 bash scripts/install-android-system-matrix.sh
-\`\`\`
+```
 
-The installer accepts the Android SDK licences, installs the Emulator tools and Google APIs images, verifies each installed image and checks that the Pixel 6–9 device definitions exist. It prints the exact \`GRIXDROID_SYSTEM_IMAGES\` and \`GRIXDROID_DEVICE_MODELS\` settings to copy into the private worker environment. To use Google Play Store images instead, set \`GRIXDROID_ANDROID_IMAGE_TAG=google_apis_playstore\` before running it; choose only API levels for which that package appears in the SDK Manager catalog.
+The installer accepts the Android SDK licences, installs the Emulator tools and Google APIs images, verifies each installed image and checks that the Pixel 6–9 device definitions exist. It prints the exact `GRIXDROID_SYSTEM_IMAGES` and `GRIXDROID_DEVICE_MODELS` settings to copy into the private worker environment. To use Google Play Store images instead, set `GRIXDROID_ANDROID_IMAGE_TAG=google_apis_playstore` before running it; choose only API levels for which that package appears in the SDK Manager catalog.
 
 Then configure the private worker:
 
-\`\`\`bash
+```bash
 cp .env.worker.example .env.worker
-\`\`\`
+```
 
-Set \`SUPABASE_URL\`, a server-only \`SUPABASE_API_KEY\` (\`sb_secret_...\`) and \`SUPABASE_SERVICE_ROLE_JWT\` (the legacy service_role JWT used for the worker RPC role claim), \`GRIXDROID_WORKER_ID\` (a stable UUID), \`ANDROID_SDK_ROOT\`, and \`GRIXDROID_DATA_ROOT\`. For a single target, install Android 15 / Pixel 7. For the full matrix, use the installer above and set its generated \`GRIXDROID_SYSTEM_IMAGES\` and \`GRIXDROID_DEVICE_MODELS\` values. The website will show only model/version combinations present in a fresh worker heartbeat. The worker sends the secret API key only through \`apikey\` and the JWT only through \`Authorization: Bearer\`. Keep \`.env.worker\` out of Git and never copy either value into a \`VITE_\` variable. A legacy-only \`SUPABASE_SERVICE_ROLE_KEY\` variable remains available as a temporary fallback.
+Set `SUPABASE_URL`, a server-only `SUPABASE_API_KEY` (`sb_secret_...`) and `SUPABASE_SERVICE_ROLE_JWT` (the legacy service_role JWT used for the worker RPC role claim), `GRIXDROID_WORKER_ID` (a stable UUID), `ANDROID_SDK_ROOT`, and `GRIXDROID_DATA_ROOT`. For a single target, install Android 15 / Pixel 7. For the full matrix, use the installer above and set its generated `GRIXDROID_SYSTEM_IMAGES` and `GRIXDROID_DEVICE_MODELS` values. The website will show only model/version combinations present in a fresh worker heartbeat. The worker sends the secret API key only through `apikey` and the JWT only through `Authorization: Bearer`. Keep `.env.worker` out of Git and never copy either value into a `VITE_` variable. A legacy-only `SUPABASE_SERVICE_ROLE_KEY` variable remains available as a temporary fallback.
 
 Start it from the repository root:
 
-\`\`\`bash
+```bash
 npm ci
 npm run device-worker
-\`\`\`
+```
 
 ### No-KVM development mode
 

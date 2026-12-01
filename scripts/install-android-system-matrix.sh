@@ -10,7 +10,7 @@ if [[ -z "$ANDROID_SDK_ROOT" ]]; then
   exit 2
 fi
 
-API_LEVELS="${GRIXDROID_ANDROID_API_LEVELS:-31,32,33,34,35,36}"
+API_LEVELS="${GRIXDROID_ANDROID_API_LEVELS:-31,32,33,34,35,36,37}"
 IMAGE_TAG="${GRIXDROID_ANDROID_IMAGE_TAG:-google_apis}"
 ABI="${GRIXDROID_ANDROID_ABI:-x86_64}"
 DEVICE_MODELS="${GRIXDROID_DEVICE_MODELS:-pixel_6,pixel_6_pro,pixel_7,pixel_7_pro,pixel_8,pixel_8_pro,pixel_9,pixel_9_pro}"
@@ -50,20 +50,38 @@ if [[ "${#APIS[@]}" -eq 0 ]]; then
   exit 2
 fi
 
+# Query the current SDK catalog so API 36/37 can use the published 16 KB-page
+# image variant when the standard image package is no longer offered.
+AVAILABLE_PACKAGES="$("$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" --list)"
 declare -A SEEN_APIS=()
 IMAGES=()
 for raw_api in "${APIS[@]}"; do
   api="$(echo "$raw_api" | tr -d '[:space:]')"
   case "$api" in
-    31|32|33|34|35|36) ;;
-    *) echo "Unsupported Android API level '$api'. Supported API levels are 31–36." >&2; exit 2 ;;
+    31|32|33|34|35|36|37) ;;
+    *) echo "Unsupported Android API level '$api'. Supported API levels are 31–37." >&2; exit 2 ;;
   esac
   if [[ -v "SEEN_APIS[$api]" ]]; then
     echo "Duplicate Android API level: $api" >&2
     exit 2
   fi
   SEEN_APIS["$api"]=1
-  IMAGES+=("system-images;android-${api};${IMAGE_TAG};${ABI}")
+
+  selected_image=""
+  for tag in "$IMAGE_TAG" "${IMAGE_TAG}_ps16k"; do
+    candidate="system-images;android-${api};${tag};${ABI}"
+    if grep -Fq "$candidate" <<< "$AVAILABLE_PACKAGES"; then
+      selected_image="$candidate"
+      break
+    fi
+  done
+  if [[ -z "$selected_image" ]]; then
+    echo "No ${IMAGE_TAG} system image for Android API $api / $ABI was found in the SDK catalog." >&2
+    echo "Check the output of: $SDKMANAGER --sdk_root=$ANDROID_SDK_ROOT --list" >&2
+    echo "For recent releases, the catalog may offer a google_apis_ps16k image instead." >&2
+    exit 1
+  fi
+  IMAGES+=("$selected_image")
 done
 
 PACKAGES=("platform-tools" "emulator" "${IMAGES[@]}")

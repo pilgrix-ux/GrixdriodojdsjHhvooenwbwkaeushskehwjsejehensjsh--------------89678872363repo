@@ -306,6 +306,7 @@
   display:block !important; width:100%; max-width:1240px; margin:0 auto;
   padding:clamp(14px,3vw,28px);
 }
+.grix-workspace-page[data-page-panel="sandbox"][hidden] { display:none !important; }
 .grix-workspace-page[data-page-panel="sandbox"] > .grix-workspace-page-intro { margin-bottom:1.1rem; }
 .grix-workspace-page[data-page-panel="sandbox"] .grix-workspace-page-intro h2 {
   color:#172033; font-size:clamp(1.55rem,3vw,2.15rem); letter-spacing:-.045em;

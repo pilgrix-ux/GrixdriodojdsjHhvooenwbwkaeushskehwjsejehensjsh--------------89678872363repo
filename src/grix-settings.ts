@@ -629,7 +629,7 @@ export function renderGrixSettings(
       fileList.append(helper('Saved files could not be read in this browser.'));
     });
 
-    const backupCard = panel('Backup & restore', 'Move this GRIX phone between compatible GRIX workspaces');
+    const backupCard = panel('Backup & restore', 'Export this phone's profile and preferences. Uploaded file contents are not included in this JSON backup yet.');
     const exportButton = el('button', 'grix-settings-primary-action', 'Export phone backup') as HTMLButtonElement;
     exportButton.type = 'button';
     exportButton.addEventListener('click', () => {
@@ -682,7 +682,10 @@ export function renderGrixSettings(
         if (source.displayProfile === 'standard' || source.displayProfile === 'compact' || source.displayProfile === 'desktop') phone.displayProfile = source.displayProfile;
         if (typeof source.brightness === 'number') phone.brightness = Math.max(35, Math.min(100, source.brightness));
         if (source.quickSettings) Object.assign(phone.quickSettings, source.quickSettings);
-        if (payload.settings) Object.assign(state, readState(phone, context.accountId), payload.settings);
+        if (payload.settings) {
+          localStorage.setItem(SETTINGS_PREFIX + context.accountId + ':' + phone.id, JSON.stringify(payload.settings));
+          Object.assign(state, readState(phone, context.accountId));
+        }
         save();
         context.refresh();
       } catch (error) {

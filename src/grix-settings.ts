@@ -92,7 +92,7 @@ function safePercent(value: unknown, fallback: number): number {
   return Number.isFinite(numeric) ? Math.max(0, Math.min(100, numeric)) : fallback;
 }
 
-function defaults(phone: GrixSettingsPhone): GrixSettingsState {
+function defaults(): GrixSettingsState {
   return {
     theme: 'system',
     reduceMotion: false,
@@ -115,7 +115,7 @@ function defaults(phone: GrixSettingsPhone): GrixSettingsState {
 }
 
 function readState(phone: GrixSettingsPhone, accountId: string): GrixSettingsState {
-  const fallback = defaults(phone);
+  const fallback = defaults();
   try {
     const raw = JSON.parse(localStorage.getItem(SETTINGS_PREFIX + accountId + ':' + phone.id) || '{}') as Partial<GrixSettingsState>;
     return {
@@ -407,12 +407,6 @@ export function renderGrixSettings(
   if (context.section === 'home') return;
 
   const addSection = (node: HTMLElement): void => { content.append(node); };
-  const addInfo = (heading: string, text: string): void => {
-    const item = el('div', 'grix-settings-info');
-    item.append(el('strong', '', heading), el('p', '', text));
-    addSection(item);
-  };
-
   if (context.section === 'network') {
     const card = panel('Connection preferences', 'Saved per virtual phone');
     card.append(

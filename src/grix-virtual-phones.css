@@ -1047,3 +1047,20 @@
   .grix-device-control-rail { flex-basis:36px; width:36px; }
   .grix-device-control-rail button { width:29px; height:34px; }
 }
+
+
+/* Keep the complete device frame inside the preview at common phone and laptop sizes. */
+@media (min-width:761px) {
+  .grix-vphone-frame:not(.desktop) { width:clamp(230px,min(27vw,32dvh),320px); }
+  .grix-vphone-device-area { overflow:auto; }
+}
+@media (max-width:760px) {
+  .grix-vphone-device-area { height:min(76dvh,720px); min-height:560px; }
+  .grix-vphone-frame:not(.desktop) { width:min(258px,calc(100vw - 82px),32dvh); }
+  .grix-vphone-frame.compact { width:min(238px,calc(100vw - 82px),30dvh); }
+  .grix-vphone-device-area { overflow:auto; }
+}
+@media (max-width:390px) {
+  .grix-vphone-frame:not(.desktop) { width:min(242px,calc(100vw - 74px),32dvh); }
+  .grix-vphone-frame.compact { width:min(226px,calc(100vw - 74px),30dvh); }
+}

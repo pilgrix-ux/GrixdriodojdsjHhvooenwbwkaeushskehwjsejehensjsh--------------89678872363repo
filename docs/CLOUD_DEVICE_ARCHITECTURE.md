@@ -108,7 +108,8 @@ The dedicated Supabase project is **Grix emulator**. Keep the following migratio
 11. `supabase/migrations/20261122004433_grixdroid_physical_worker_queue.sql`
 12. `supabase/migrations/20261128184819_grixdroid_display_resolution_actions.sql`
 13. `supabase/migrations/20261201174826_grixdroid_android_store_actions.sql`
-14. `supabase/migrations/20261201190000_grixdroid_android_17_support.sql`
+14. `supabase/migrations/20261201201356_grixdroid_android_17_support.sql`
+15. `supabase/migrations/20261201201420_grixdroid_android_17_support.sql` (idempotent migration-ledger sync)
 
 The worker-queue migration adds service-role-only RPCs for heartbeat, atomic provisioning claims, lease renewal, completion/failure and device-state changes. The device-controls migration adds an owner-scoped command queue. The APK-install migration adds a private `grixdroid-apks` bucket (50 MB per APK), per-account folder policies, APK-install commands and a worker claim RPC that returns the owning user ID. The owner-read policy allows a signed-in user to inspect only their own APK objects. Worker RPCs remain service-role-only and are not callable by `anon` or `authenticated`. The owner-queued `resolution` action accepts only `native`, `180p`, `360p`, `480p`, `720p`, `1080p` and `2k`; the worker maps these presets to fixed Android display sizes and rejects arbitrary dimensions.
 

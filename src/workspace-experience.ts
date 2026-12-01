@@ -870,5 +870,5 @@ export function mountWorkspaceExperience(): void {
   loadLocalOrganization();
   renderGroupFilters();
   setupWorkspaceSettings();
-  switchPage('virtual-phones');
+  switchPage('sandbox');
 }

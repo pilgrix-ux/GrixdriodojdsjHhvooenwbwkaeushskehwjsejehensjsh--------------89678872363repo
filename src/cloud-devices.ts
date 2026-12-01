@@ -168,10 +168,10 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     '      <div class="grix-device-picker" id="grix-cloud-device-picker" aria-label="Choose a supported device"><div class="grix-device-picker-empty">Loading compatible devices…</div></div>',
     '      <label>Device profile<select id="grix-cloud-profile"><option value="compact">Lightweight</option><option value="standard" selected>Balanced</option></select></label>',
     '      <label>Device name<input id="grix-cloud-device-name" type="text" required minlength="2" maxlength="40" placeholder="My Android"></label>',
-    '      <label>Android version<select id="grix-cloud-android-version" required><option value="">Checking worker options…</option></select></label>',
+    '      <label>Operating system<select id="grix-cloud-android-version" required><option value="">Checking available systems…</option></select></label>',
     '      <label class="grix-cloud-hidden-target">Device model<select id="grix-cloud-device-model" required><option value="">Checking worker options…</option></select></label>',
     '      <button class="grix-cloud-primary" id="grix-cloud-request-submit" type="submit" disabled>Request device</button>',
-    '      <p class="grix-cloud-target-status" id="grix-cloud-target-status" role="status">Checking connected Android workers…</p>',
+    '      <p class="grix-cloud-target-status" id="grix-cloud-target-status" role="status">Checking available devices and systems…</p>',
     
     
     '    </form>',
@@ -1015,11 +1015,11 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     const modelSelect = get<HTMLSelectElement>('#grix-cloud-device-model');
     picker.replaceChildren();
 
-    const models = [...new Set(availableTargets.map((target) => target.device_model))].sort();
+    const models = Object.keys(DEVICE_MODEL_LABELS).sort();
     if (!models.length) {
       const empty = document.createElement('div');
       empty.className = 'grix-device-picker-empty';
-      empty.textContent = 'No compatible device is online yet. Connect an Android device worker, then refresh this page.';
+      empty.textContent = 'No device is ready to start right now. Device choices will become selectable as they become available.';
       picker.append(empty);
       return;
     }
@@ -1039,11 +1039,14 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
         .filter((target) => target.device_model === model)
         .map((target) => target.android_version))]
         .sort((a, b) => ['12', '12L', '13', '14', '15', '16'].indexOf(a) - ['12', '12L', '13', '14', '15', '16'].indexOf(b));
-      const selected = modelSelect.value === model;
+      const available = versions.length > 0;
+      const selected = available && modelSelect.value === model;
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'grix-device-choice' + (selected ? ' selected' : '');
       card.setAttribute('aria-pressed', String(selected));
+      card.disabled = !available;
+      if (!available) card.classList.add('unavailable');
 
       const deviceArt = document.createElement('span');
       deviceArt.className = 'grix-device-choice-art';
@@ -1057,10 +1060,11 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
       systems.textContent = versions.map((version) => ANDROID_VERSION_LABELS[version] || ('Android ' + version)).join(' · ');
       const state = document.createElement('span');
       state.className = 'grix-device-choice-state';
-      state.textContent = selected ? 'Selected' : 'Available';
+      state.textContent = selected ? 'Selected' : available ? 'Available' : 'Not ready';
       details.append(name, systems, state);
       card.append(deviceArt, details);
       card.addEventListener('click', () => {
+        if (!available) return;
         const preferredVersion = versions.includes(versionSelect.value) ? versionSelect.value : versions[0];
         versionSelect.value = preferredVersion;
         renderDeviceTargetOptions();
@@ -1096,7 +1100,7 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
       modelSelect.append(modelOption);
       versionSelect.disabled = true;
       modelSelect.disabled = true;
-      targetStatus.textContent = 'No compatible Android worker is online. Pixel emulator targets appear when an Android Emulator worker connects. Samsung, OPPO and Xiaomi targets appear only from a verified real-device worker running the matching model and firmware.';
+      targetStatus.textContent = 'No device and operating-system combination is ready to start right now. Refresh later to check again.';
       requestSubmit.disabled = true;
       renderDevicePicker();
       return;
@@ -1124,7 +1128,7 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     }
     modelSelect.value = models.includes(previousModel) ? previousModel : (models[0] || '');
     modelSelect.disabled = models.length === 0;
-    targetStatus.textContent = 'Only targets verified by an active worker are selectable. Samsung, OPPO and Xiaomi targets require a real device with its matching OEM firmware and Android build; generic AVD screen profiles are not accepted. iPhone 11–15 simulators require a separate macOS iOS worker.';
+    targetStatus.textContent = 'Only device and operating-system combinations that are actually ready to boot can be selected.';
     requestSubmit.disabled = busy || !availableTargets.some((target) =>
       target.android_version === versionSelect.value && target.device_model === modelSelect.value);
     renderDevicePicker();

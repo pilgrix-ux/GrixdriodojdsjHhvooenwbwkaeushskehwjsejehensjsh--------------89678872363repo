@@ -1705,3 +1705,22 @@ body::before { display: none; }
   .grix-device-choice-phone { transform: scale(.9); }
   .grix-device-picker-heading { display: grid; }
 }
+
+
+.grix-device-choice:disabled,
+.grix-device-choice.unavailable {
+  cursor: not-allowed;
+  opacity: .58;
+  filter: saturate(.55);
+  transform: none;
+  box-shadow: none;
+}
+.grix-device-choice:disabled:hover,
+.grix-device-choice.unavailable:hover {
+  border-color: #e5e9f0;
+  background: #fbfcfe;
+}
+.grix-device-choice.unavailable .grix-device-choice-state {
+  background: #f1f2f4;
+  color: #8a93a2;
+}

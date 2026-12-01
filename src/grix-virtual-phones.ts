@@ -327,6 +327,7 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
     '    <button type="button" role="menuitem" id="grix-vphone-create"><span>＋</span> New phone</button>',
     '    <div class="grix-vphone-menu-divider"></div>',
     '    <button type="button" role="menuitem" id="grix-vphone-open-settings"><span>⚙</span> Settings</button>',
+    '    <button type="button" role="menuitem" id="grix-vphone-open-android-store"><span>▣</span> Android app store</button>',
     '  </div>',
     '</div>',
     '<div class="grix-vphone-workspace">',
@@ -711,29 +712,22 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
     content.append(fileList);
   }
 
-  function renderStore(content: HTMLElement, phone: GrixPhone): void {
-    content.append(element('p', 'grix-vphone-app-caption', 'Small apps made for the GRIX runtime.'));
-    const catalog = element('div', 'grix-vphone-store-list');
-    for (const app of APP_CATALOG) {
-      const installed = phone.installedApps.includes(app.id);
-      const row = element('article', 'grix-vphone-store-item');
-      const icon = element('span', 'grix-vphone-store-icon app-' + app.id);
-      icon.innerHTML = APP_ICON_SVGS[app.id];
-      const info = element('div', 'grix-vphone-store-info');
-      info.append(element('strong', '', app.name), element('small', '', app.description), element('em', '', 'GRIX package · v' + app.version));
-      const action = element('button', 'grix-vphone-small-button' + (installed ? ' installed' : ''), installed ? 'Installed' : 'Install');
-      action.type = 'button';
-      action.disabled = installed;
-      action.addEventListener('click', () => {
-        if (!phone.installedApps.includes(app.id)) phone.installedApps.push(app.id);
-        persistPhones();
-        renderPhoneList();
-        renderPhone();
-      });
-      row.append(icon, info, action);
-      catalog.append(row);
-    }
-    content.append(catalog, element('p', 'grix-vphone-inline-hint', 'These apps are bundled with this GRIXDroid version. Remote third-party package downloads will be added with signed .gapp packages.'));
+  function renderStore(content: HTMLElement, _phone: GrixPhone): void {
+    content.classList.add('grix-vphone-store-home');
+    const hero = element('section', 'grix-vphone-store-hero');
+    hero.append(
+      element('span', 'grix-vphone-store-hero-icon', '▣'),
+      element('strong', '', 'Android app store'),
+      element('p', '', 'Install real Android apps on a cloud device, then open and use them on its live screen.'),
+    );
+    const action = element('button', 'grix-vphone-store-open', 'Browse Android apps');
+    action.type = 'button';
+    action.addEventListener('click', () => window.dispatchEvent(new CustomEvent('grixdroid:open-android-store')));
+    content.append(
+      hero,
+      action,
+      element('p', 'grix-vphone-inline-hint', 'Downloads are installed by Android on the selected device. This browser-only preview cannot execute APK files.'),
+    );
   }
 
   function renderSettings(content: HTMLElement, phone: GrixPhone): void {
@@ -1199,6 +1193,10 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
   page.querySelector<HTMLButtonElement>('#grix-vphone-open-settings')?.addEventListener('click', () => {
     closePhoneMenu();
     openApp('settings');
+  });
+  page.querySelector<HTMLButtonElement>('#grix-vphone-open-android-store')?.addEventListener('click', () => {
+    closePhoneMenu();
+    window.dispatchEvent(new CustomEvent('grixdroid:open-android-store'));
   });
   page.querySelector<HTMLButtonElement>('#grix-vphone-manager-close')?.addEventListener('click', () => setPhoneManager(false));
   managerBackdrop.addEventListener('click', () => setPhoneManager(false));

@@ -1523,3 +1523,51 @@ body::before { display: none; }
   .grix-appetize-phone-frame { width: min(100%, 275px); max-height: min(68dvh, 620px); }
   .grix-appetize-controls[hidden] { display: none !important; }
 }
+
+
+/* Native Android app store chooser */
+.grix-appetize-store-trigger {
+  display:inline-flex; align-items:center; justify-content:center; min-height:33px; padding:0 11px;
+  border:1px solid rgba(167,139,250,.3); border-radius:9px; background:rgba(139,92,246,.15);
+  color:#e5ddff; font-size:11px; font-weight:750; cursor:pointer;
+}
+.grix-appetize-store-trigger:hover { background:rgba(139,92,246,.24); border-color:rgba(167,139,250,.55); }
+.grix-cloud-store-panel {
+  display:grid; gap:14px; margin:0 0 15px; padding:16px;
+  border:1px solid rgba(167,139,250,.22); border-radius:14px;
+  background:linear-gradient(145deg,rgba(28,31,54,.98),rgba(15,19,35,.98));
+}
+.grix-cloud-store-panel[hidden] { display:none !important; }
+.grix-cloud-store-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.grix-cloud-store-heading h3 { margin:4px 0; color:#f4f4ff; font-size:16px; }
+.grix-cloud-store-heading p { margin:0; color:#9fa9c0; font-size:11px; line-height:1.5; }
+.grix-cloud-store-heading > button {
+  flex:0 0 32px; width:32px; height:32px; border:1px solid rgba(148,163,184,.22);
+  border-radius:9px; background:rgba(255,255,255,.06); color:#dce2f0; font-size:18px; cursor:pointer;
+}
+.grix-cloud-store-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.grix-cloud-store-card {
+  display:grid; grid-template-columns:38px minmax(0,1fr); align-items:start; gap:9px;
+  min-width:0; padding:12px; border:1px solid rgba(148,163,184,.18); border-radius:12px;
+  background:rgba(255,255,255,.035);
+}
+.grix-cloud-store-icon {
+  display:grid; width:36px; height:36px; place-items:center; border-radius:11px;
+  color:#fff; font-size:18px; font-weight:850;
+}
+.grix-cloud-store-icon.play { background:linear-gradient(145deg,#55d1a0,#1676bb); }
+.grix-cloud-store-icon.fdroid { background:linear-gradient(145deg,#5caf65,#27643c); }
+.grix-cloud-store-card > div { min-width:0; }
+.grix-cloud-store-card strong { color:#eff3ff; font-size:12px; }
+.grix-cloud-store-card p { margin:5px 0 0; color:#9ca9c0; font-size:10px; line-height:1.55; }
+.grix-cloud-store-card > button { grid-column:1 / -1; width:100%; min-height:36px; }
+.grix-cloud-store-footer {
+  display:flex; align-items:center; justify-content:space-between; gap:10px; padding-top:11px;
+  border-top:1px solid rgba(148,163,184,.14); color:#93a0b8; font-size:10px;
+}
+.grix-cloud-store-footer .grix-cloud-secondary { margin:0; min-height:34px; }
+@media (max-width:640px) {
+  .grix-cloud-store-options { grid-template-columns:minmax(0,1fr); }
+  .grix-cloud-store-footer { flex-direction:column; align-items:stretch; }
+  .grix-appetize-store-trigger { font-size:10px; padding-inline:8px; }
+}

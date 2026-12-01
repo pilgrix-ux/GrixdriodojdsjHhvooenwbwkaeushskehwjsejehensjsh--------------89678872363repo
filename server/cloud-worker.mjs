@@ -13,6 +13,8 @@ import { fileURLToPath } from 'node:url';
 const execFileAsync = promisify(execFile);
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const FDROID_CLIENT_URL = 'https://f-droid.org/F-Droid.apk';
+const FDROID_CLIENT_CERT_SHA256 = '43238d512c1e5eb2d6569f4a3afbf5523418b82e0a3ed1552770abb9a9c9ccab';
 
 export function validateAction(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('A JSON action is required.');
@@ -63,6 +65,10 @@ export function validateAction(body) {
     return { type: 'resolution', preset, ...presets[preset] };
   }
   if (body.type === 'fingerprint') return { type: 'fingerprint' };
+  if (body.type === 'open_app_store') {
+    if (!['google_play', 'fdroid'].includes(body.store)) throw new Error('Choose Google Play or F-Droid.');
+    return { type: 'open_app_store', store: body.store };
+  }
   if (body.type === 'install_apk') {
     const objectPath = String(body.object_path || '');
     const filename = String(body.filename || '');
@@ -110,6 +116,23 @@ export function androidVersionForApiLevel(apiLevel) {
   const version = versions.get(Number(apiLevel));
   if (!version) throw new Error('Android API level ' + apiLevel + ' is not in the supported GRIXDroid range (31–36).');
   return version;
+}
+
+export function resolveApkSignerPath(sdkRoot, override = '', platform = process.platform) {
+  if (override) return override;
+  if (!sdkRoot) return 'apksigner';
+  const executable = platform === 'win32' ? 'apksigner.bat' : 'apksigner';
+  const buildToolsRoot = path.join(sdkRoot, 'build-tools');
+  let versions = [];
+  try {
+    versions = readdirSync(buildToolsRoot, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort((left, right) => right.localeCompare(left, undefined, { numeric: true }));
+  } catch {
+    // Startup reports a clear error if Android build-tools are unavailable.
+  }
+  return versions.map((version) => path.join(buildToolsRoot, version, executable)).find(existsSync) || 'apksigner';
 }
 
 export function resolveAvdManagerPath(sdkRoot, override = '', platform = process.platform) {
@@ -181,6 +204,7 @@ export function getWorkerConfig(env = process.env) {
     adb: env.ADB_PATH || (sdkRoot ? path.join(sdkRoot, 'platform-tools', process.platform === 'win32' ? 'adb.exe' : 'adb') : 'adb'),
     emulator: env.EMULATOR_PATH || (sdkRoot ? path.join(sdkRoot, 'emulator', process.platform === 'win32' ? 'emulator.exe' : 'emulator') : 'emulator'),
     avdManager: resolveAvdManagerPath(sdkRoot, env.AVDMANAGER_PATH || ''),
+    apksigner: resolveApkSignerPath(sdkRoot, env.APKSIGNER_PATH || ''),
     systemImage,
     systemImages,
     deviceModels,
@@ -768,6 +792,65 @@ async function installApk(config, meta, normalized, userId, deviceId) {
   }
 }
 
+async function installFdroidClient(config, meta) {
+  if (!config.apksigner || (!config.sdkRoot && config.apksigner === 'apksigner')) {
+    throw new Error('F-Droid installation requires Android SDK build-tools with apksigner on the worker.');
+  }
+  const response = await fetch(FDROID_CLIENT_URL, {
+    redirect: 'follow',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(60000),
+  });
+  if (!response.ok) throw new Error('The official F-Droid download returned HTTP ' + response.status + '.');
+  const finalHost = new URL(response.url || FDROID_CLIENT_URL).hostname.toLowerCase();
+  if (finalHost !== 'f-droid.org' && !finalHost.endsWith('.f-droid.org')) {
+    throw new Error('The F-Droid download redirected to an unexpected host. It was not installed.');
+  }
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (!bytes.length || bytes.length > 35 * 1024 * 1024) throw new Error('The official F-Droid APK is empty or larger than 35 MB.');
+  const apkPath = path.join(meta.deviceDir, 'fdroid-client-' + randomUUID() + '.apk');
+  try {
+    await writeFile(apkPath, bytes, { mode: 0o600 });
+    const verified = await run(config.apksigner, ['verify', '--print-certs', apkPath], {
+      timeout: 45000,
+      maxBuffer: 1024 * 1024,
+    });
+    const verificationText = String(verified.stdout || '') + String(verified.stderr || '');
+    const certificate = verificationText.match(/Signer #1 certificate SHA-256 digest:\s*([a-f0-9]{64})/i);
+    if (!certificate || certificate[1].toLowerCase() !== FDROID_CLIENT_CERT_SHA256) {
+      throw new Error('The downloaded F-Droid APK did not match the official signing certificate. It was not installed.');
+    }
+    const installed = await adb(config, meta.serial, ['install', '-r', apkPath], {
+      timeout: 180000,
+      maxBuffer: 2 * 1024 * 1024,
+    });
+    const output = String(installed.stdout || '') + String(installed.stderr || '');
+    if (!/success/i.test(output)) throw new Error(output.trim() || 'Android did not confirm F-Droid installation.');
+  } finally {
+    await rm(apkPath, { force: true }).catch(() => {});
+  }
+}
+
+async function openAndroidAppStore(config, meta, store) {
+  const packageName = store === 'google_play' ? 'com.android.vending' : 'org.fdroid.fdroid';
+  let packagePath = String((await adb(config, meta.serial, ['shell', 'pm', 'path', packageName])).stdout || '').trim();
+  if (store === 'fdroid' && !packagePath) {
+    await installFdroidClient(config, meta);
+    packagePath = String((await adb(config, meta.serial, ['shell', 'pm', 'path', packageName])).stdout || '').trim();
+  }
+  if (!packagePath) {
+    throw new Error(store === 'google_play'
+      ? 'Google Play is not included in this Android image. This device needs a Google Play system image.'
+      : 'F-Droid could not be found after installation.');
+  }
+  const launched = await adb(config, meta.serial, ['shell', 'monkey', '-p', packageName, '1'], {
+    timeout: 30000,
+    maxBuffer: 1024 * 1024,
+  });
+  const output = String(launched.stdout || '') + String(launched.stderr || '');
+  if (!/events injected:\s*1/i.test(output)) throw new Error('Android did not confirm that the app store opened.');
+}
+
 async function executeAction(config, meta, action, context = {}) {
   const normalized = validateAction(action);
   const width = meta.resolution?.width || 0;
@@ -809,6 +892,8 @@ async function executeAction(config, meta, action, context = {}) {
     await run(config.adb, ['-s', meta.serial, 'emu', 'finger', 'touch', '1']);
   } else if (normalized.type === 'install_apk') {
     await installApk(config, meta, normalized, context.userId, context.deviceId);
+  } else if (normalized.type === 'open_app_store') {
+    await openAndroidAppStore(config, meta, normalized.store);
   }
 }
 

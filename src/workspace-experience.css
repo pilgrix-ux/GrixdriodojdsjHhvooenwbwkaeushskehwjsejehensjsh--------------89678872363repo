@@ -304,3 +304,13 @@
 .grix-workspace-page[data-page-panel="settings"] { display:none !important; }
 .grix-workspace-page[data-page-panel="virtual-phones"] { display:block; width:100%; margin:0; padding:0; }
 .grix-workspace-page[data-page-panel="virtual-phones"] > #grix-virtual-phone-root { width:100%; min-width:0; }
+
+
+/* Show the native Android Store only after the user explicitly opens it from GRIX Store. */
+.grix-workspace-shell.grix-store-active .grix-workspace-page[data-page-panel="virtual-phones"] { display:none !important; }
+.grix-workspace-shell.grix-store-active .grix-workspace-page[data-page-panel="sandbox"] {
+  display:block !important; width:100%; max-width:1120px; margin:0 auto;
+  padding:clamp(14px,3vw,28px);
+}
+.grix-workspace-shell.grix-store-active .grix-workspace-page[data-page-panel="sandbox"] .grix-workspace-page-intro h2 { color:#f1f5ff; }
+.grix-workspace-shell.grix-store-active .grix-workspace-page[data-page-panel="sandbox"] .grix-workspace-page-intro p { color:#9aa8c0; }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import os from 'node:os';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { androidVersionForApiLevel, getWorkerConfig, parseAvdSystemImagePath, parseResolution, parseSystemImagePackage, profileSettings, resolveAvdManagerPath, validateAction } from './cloud-worker.mjs';
+import { androidVersionForApiLevel, getWorkerConfig, parseAvdSystemImagePath, parseResolution, parseSystemImagePackage, profileSettings, resolveApkSignerPath, resolveAvdManagerPath, validateAction } from './cloud-worker.mjs';
 
 test('normalizes tap coordinates without accepting values outside the screen', () => {
   assert.deepEqual(validateAction({ type: 'tap', x: 0.5, y: 0.25 }), { type: 'tap', x: 0.5, y: 0.25 });
@@ -32,6 +32,28 @@ test('validates Android rotation, dark mode and font-size controls', () => {
   assert.throws(() => validateAction({ type: 'night_mode', enabled: 'yes' }), /true or false/);
   assert.deepEqual(validateAction({ type: 'font_scale', scale: 1.15 }), { type: 'font_scale', scale: 1.15 });
   assert.throws(() => validateAction({ type: 'font_scale', scale: 2 }), /between 0.85 and 1.3/);
+});
+
+test('allows only the fixed Google Play and F-Droid store targets', () => {
+  assert.deepEqual(validateAction({ type: 'open_app_store', store: 'google_play' }), { type: 'open_app_store', store: 'google_play' });
+  assert.deepEqual(validateAction({ type: 'open_app_store', store: 'fdroid' }), { type: 'open_app_store', store: 'fdroid' });
+  assert.throws(() => validateAction({ type: 'open_app_store', store: 'https://example.com/app.apk' }), /Choose Google Play or F-Droid/);
+});
+
+test('resolves the newest Android SDK apksigner and honors an explicit override', () => {
+  const sdkRoot = mkdtempSync(path.join(os.tmpdir(), 'grixdroid-apksigner-'));
+  try {
+    const older = path.join(sdkRoot, 'build-tools', '34.0.0', 'apksigner');
+    const newer = path.join(sdkRoot, 'build-tools', '35.0.0', 'apksigner');
+    mkdirSync(path.dirname(older), { recursive: true });
+    mkdirSync(path.dirname(newer), { recursive: true });
+    writeFileSync(older, '');
+    writeFileSync(newer, '');
+    assert.equal(resolveApkSignerPath(sdkRoot), newer);
+    assert.equal(resolveApkSignerPath(sdkRoot, '/opt/custom/apksigner'), '/opt/custom/apksigner');
+  } finally {
+    rmSync(sdkRoot, { recursive: true, force: true });
+  }
 });
 
 test('validates private APK storage paths and file names', () => {

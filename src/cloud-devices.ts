@@ -181,12 +181,20 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     '    <div class="grix-cloud-viewer-shell grix-appetize-shell" role="dialog" aria-modal="true" aria-label="GRIXDroid live Android device">',
     '      <header class="grix-appetize-header">',
     '        <div class="grix-appetize-brand"><span class="grix-appetize-brand-mark">G</span><strong>GRIXDROID</strong></div>',
-    '        <div class="grix-appetize-header-actions"><span class="grix-appetize-connection"><i></i> LIVE SESSION</span><button id="grix-cloud-viewer-menu" class="grix-appetize-menu" type="button" aria-label="Toggle session settings">☰</button><button class="grix-appetize-close" id="grix-cloud-viewer-close" type="button">Close</button></div>',
+    '        <div class="grix-appetize-header-actions"><span class="grix-appetize-connection"><i></i> LIVE SESSION</span><button id="grix-cloud-store-open" class="grix-appetize-store-trigger" type="button">▣ Store</button><button id="grix-cloud-viewer-menu" class="grix-appetize-menu" type="button" aria-label="Toggle session settings">☰</button><button class="grix-appetize-close" id="grix-cloud-viewer-close" type="button">Close</button></div>',
     '      </header>',
     '      <section class="grix-appetize-settings" id="grix-cloud-session-settings" hidden>',
     '        <div class="grix-appetize-setting-row"><div><strong>Show Device Controls</strong><small>Power, navigation, rotation and device tools</small></div><div class="grix-appetize-show-hide"><button id="grix-cloud-controls-show" class="selected" type="button">Show</button><button id="grix-cloud-controls-hide" type="button">Hide</button></div></div>',
     '        <div class="grix-appetize-setting-row"><div><strong>Show Developer Tools</strong><small>Android version, screen, storage and stream details</small></div><div class="grix-appetize-show-hide"><button id="grix-cloud-devtools-show" type="button">Show</button><button id="grix-cloud-devtools-hide" class="selected" type="button">Hide</button></div></div>',
     '        <div class="grix-appetize-setting-row grix-appetize-resolution-row"><div><strong>Display resolution</strong><small>Adjust Android screen size. 1080p and 2K use more worker resources and bandwidth.</small></div><select id="grix-cloud-resolution" aria-label="Android display resolution"><option value="" selected disabled>Choose resolution…</option><option value="native">Native device resolution</option><option value="180p">180p · Data saver</option><option value="360p">360p · Low</option><option value="480p">480p · Standard</option><option value="720p">720p · HD</option><option value="1080p">1080p · Full HD</option><option value="2k">2K · QHD</option></select></div>',
+    '      </section>',
+    '      <section class="grix-cloud-store-panel" id="grix-cloud-store-panel" hidden aria-label="Android app stores">',
+    '        <div class="grix-cloud-store-heading"><div><span class="grix-cloud-section-kicker">GRIX STORE</span><h3>Get Android apps</h3><p>These stores install apps on this Android device, not in the browser preview.</p></div><button id="grix-cloud-store-close" type="button" aria-label="Close Store">×</button></div>',
+    '        <div class="grix-cloud-store-options">',
+    '          <article class="grix-cloud-store-card"><span class="grix-cloud-store-icon play">▶</span><div><strong>Google Play</strong><p>Official Android app catalog. Requires a Google Play system image and sign-in inside Android.</p></div><button class="grix-cloud-primary" id="grix-cloud-store-google" type="button">Open Google Play</button></article>',
+    '          <article class="grix-cloud-store-card"><span class="grix-cloud-store-icon fdroid">F</span><div><strong>F-Droid</strong><p>Open-source Android apps. GRIX verifies the official F-Droid client before installing it.</p></div><button class="grix-cloud-primary" id="grix-cloud-store-fdroid" type="button">Install &amp; open F-Droid</button></article>',
+    '        </div>',
+    '        <div class="grix-cloud-store-footer"><span>Apps and their data stay inside this Android device.</span><button id="grix-cloud-store-apk" class="grix-cloud-secondary" type="button">Install an APK</button></div>',
     '      </section>',
     '      <section class="grix-appetize-device-area">',
     '        <div class="grix-appetize-app-title"><span class="grix-appetize-app-checkbox"></span><strong id="grix-cloud-viewer-title">Android device preview</strong><span class="grix-appetize-app-version">v1.0</span></div>',
@@ -344,6 +352,7 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     nightModeEnabled = false;
     fontScaleIndex = 0;
     get<HTMLElement>('#grix-cloud-session-settings').hidden = true;
+    get<HTMLElement>('#grix-cloud-store-panel').hidden = true;
     get<HTMLElement>('#grix-cloud-device-controls').hidden = true;
     get<HTMLElement>('#grix-cloud-devtools').hidden = true;
     get<HTMLButtonElement>('#grix-cloud-controls-show').classList.add('selected');
@@ -830,6 +839,35 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     return true;
   }
 
+  async function queueAndWaitViewerAction(
+    command: Record<string, string | number | boolean>,
+    pendingMessage: string,
+    successMessage: string,
+  ): Promise<void> {
+    if (!authSession || !viewerDeviceId) throw new Error('Open a signed-in Android device before using the Store.');
+    const queued = await restRequest<CloudDeviceAction[]>('/cloud_device_actions', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ device_id: viewerDeviceId, command }),
+    });
+    const actionId = queued?.[0]?.id;
+    if (!actionId) throw new Error('The Android Store action could not be queued.');
+    viewerInputStatus.textContent = pendingMessage;
+    const deadline = Date.now() + 180_000;
+    while (Date.now() < deadline) {
+      const [action] = await restRequest<CloudDeviceAction[]>(
+        '/cloud_device_actions?id=eq.' + encodeURIComponent(actionId) + '&select=id,status,failure_reason',
+      );
+      if (action?.status === 'completed') {
+        viewerInputStatus.textContent = successMessage;
+        return;
+      }
+      if (action?.status === 'failed') throw new Error(action.failure_reason || 'The Android Store action failed.');
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 1200));
+    }
+    throw new Error('The worker has not confirmed the Store action. Check the device and try again.');
+  }
+
   async function refreshSession(): Promise<boolean> {
     if (!authSession?.refresh_token) return false;
     const refreshToken = authSession.refresh_token;
@@ -1136,6 +1174,43 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     const settings = get<HTMLElement>('#grix-cloud-session-settings');
     settings.hidden = !settings.hidden;
     get<HTMLButtonElement>('#grix-cloud-viewer-menu').setAttribute('aria-expanded', String(!settings.hidden));
+  });
+
+  const storePanel = get<HTMLElement>('#grix-cloud-store-panel');
+  get<HTMLButtonElement>('#grix-cloud-store-open').addEventListener('click', () => {
+    storePanel.hidden = !storePanel.hidden;
+    if (!storePanel.hidden) get<HTMLButtonElement>('#grix-cloud-store-google').focus();
+  });
+  get<HTMLButtonElement>('#grix-cloud-store-close').addEventListener('click', () => { storePanel.hidden = true; });
+  get<HTMLButtonElement>('#grix-cloud-store-google').addEventListener('click', async () => {
+    const button = get<HTMLButtonElement>('#grix-cloud-store-google');
+    button.disabled = true;
+    try {
+      await queueAndWaitViewerAction(
+        { type: 'open_app_store', store: 'google_play' },
+        'Opening Google Play on this Android device…',
+        'Google Play opened on this Android device.',
+      );
+    } catch (error) {
+      viewerInputStatus.textContent = userFacingError(error, 'Google Play could not be opened.');
+    } finally { button.disabled = false; }
+  });
+  get<HTMLButtonElement>('#grix-cloud-store-fdroid').addEventListener('click', async () => {
+    const button = get<HTMLButtonElement>('#grix-cloud-store-fdroid');
+    button.disabled = true;
+    try {
+      await queueAndWaitViewerAction(
+        { type: 'open_app_store', store: 'fdroid' },
+        'Verifying the official F-Droid client and opening it on this device…',
+        'F-Droid opened on this Android device.',
+      );
+    } catch (error) {
+      viewerInputStatus.textContent = userFacingError(error, 'F-Droid could not be installed or opened.');
+    } finally { button.disabled = false; }
+  });
+  get<HTMLButtonElement>('#grix-cloud-store-apk').addEventListener('click', () => {
+    storePanel.hidden = true;
+    get<HTMLInputElement>('#grix-cloud-apk-input').click();
   });
 
   get<HTMLButtonElement>('#grix-cloud-screenshot').addEventListener('click', () => {

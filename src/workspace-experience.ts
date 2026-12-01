@@ -196,11 +196,11 @@ export function mountWorkspaceExperience(): void {
     '      <div id="grix-virtual-phone-root"></div>',
     '    </section>',
     '    <section class="grix-workspace-page" data-page-panel="sandbox" hidden>',
-    '      <div class="grix-workspace-page-intro"><div><h2>Android Devices</h2><p>Open a genuine Android Emulator or connected Android phone. The live screen is streamed from that device.</p></div></div>',
+    '      <div class="grix-workspace-page-intro"><div><h2>Android App Store</h2><p>Choose an Android device, then open Google Play or F-Droid to install apps that run on that device.</p></div></div>',
     '      <div class="grix-workspace-device-section" id="grix-workspace-device-section"></div>',
     '      <div class="grix-workspace-request-section" id="grix-workspace-request-section"></div>',
     '      <div class="grix-workspace-requests-section" id="grix-workspace-requests-section"></div>',
-    '      <p class="grix-workspace-footnote">This page uses the real Android device screen. It never draws a pretend Android home screen. A live view requires a connected worker and an active device stream.</p>',
+    '      <p class="grix-workspace-footnote">Apps are installed by Android and remain with that device’s persistent app data. A live install requires an online Android worker.</p>',
     '    </section>',
     '    <section class="grix-workspace-page" data-page-panel="sessions" hidden>',
     '      <div class="grix-workspace-page-intro"><div><h2>Session History</h2><p>Review Android sessions recorded for your account.</p></div><button class="grix-workspace-button secondary" id="grix-session-reload" type="button">Reload history</button></div>',
@@ -777,12 +777,14 @@ export function mountWorkspaceExperience(): void {
     menuToggle?.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
   }
 
-  function switchPage(_page: string): void {
+  function switchPage(requestedPage: string): void {
     setMobileNavigation(false);
-    activePage = 'virtual-phones';
-    for (const panel of pages) panel.hidden = panel.dataset.pagePanel !== 'virtual-phones';
-    try { localStorage.setItem(workspacePageKey(), 'virtual-phones'); } catch { /* Keep the single-page workspace usable when storage is blocked. */ }
-    phoneWorkspace?.refreshForAccount();
+    const page = requestedPage === 'sandbox' ? 'sandbox' : 'virtual-phones';
+    activePage = page;
+    shell.classList.toggle('grix-store-active', page === 'sandbox');
+    for (const panel of pages) panel.hidden = panel.dataset.pagePanel !== page;
+    try { localStorage.setItem(workspacePageKey(), page); } catch { /* Keep the focused workspace usable when storage is blocked. */ }
+    if (page === 'virtual-phones') phoneWorkspace?.refreshForAccount();
   }
 
   window.addEventListener('grixdroid:workspace-ready', () => {
@@ -808,7 +810,8 @@ export function mountWorkspaceExperience(): void {
     if (event.key === 'Escape') setMobileNavigation(false);
   });
   navButtons.forEach((button) => button.addEventListener('click', () => switchPage(button.dataset.page || 'apps')));
-  // The focused GRIX phone view intentionally has no links to the removed workspace pages.
+  // The Android Store is the only additional destination exposed from the phone workspace.
+  window.addEventListener('grixdroid:open-android-store', () => switchPage('sandbox'));
   shell.querySelector<HTMLButtonElement>('#grix-app-upload')?.addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', () => { void uploadApps(fileInput.files); });
   appSearch.addEventListener('input', renderApps);

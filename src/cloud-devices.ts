@@ -78,12 +78,12 @@ const DEVICE_MODEL_LABELS: Record<string, string> = {
   pixel_8_pro: 'Google Pixel 8 Pro',
   pixel_9: 'Google Pixel 9',
   pixel_9_pro: 'Google Pixel 9 Pro',
-  samsung_galaxy_s22: 'Samsung Galaxy S22 · real device required',
-  samsung_galaxy_s23: 'Samsung Galaxy S23 · real device required',
-  samsung_galaxy_s24: 'Samsung Galaxy S24 · real device required',
-  samsung_galaxy_s24_ultra: 'Samsung Galaxy S24 Ultra · real device required',
-  oppo_find_x8_pro: 'OPPO Find X8 Pro · real device required',
-  xiaomi_14_ultra: 'Xiaomi 14 Ultra · real device required',
+  samsung_galaxy_s22: 'Samsung Galaxy S22',
+  samsung_galaxy_s23: 'Samsung Galaxy S23',
+  samsung_galaxy_s24: 'Samsung Galaxy S24',
+  samsung_galaxy_s24_ultra: 'Samsung Galaxy S24 Ultra',
+  oppo_find_x8_pro: 'OPPO Find X8 Pro',
+  xiaomi_14_ultra: 'Xiaomi 14 Ultra',
 };
 
 const GOOGLE_ICON_MARKUP = '<svg class="grix-cloud-google-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.74 7.18l7.73 6c4.51-4.18 7.05-10.33 7.05-17.65z"/><path fill="#34A853" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.75-4.59l-7.98-6.19C.91 16.67 0 20.21 0 24s.91 7.33 2.52 10.78l8.01-6.19z"/><path fill="#FBBC05" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.9 2.3-8.18 2.3-6.26 0-11.57-4.22-13.46-9.91l-8.01 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
@@ -1029,7 +1029,7 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     const title = document.createElement('strong');
     title.textContent = 'Choose a device';
     const helper = document.createElement('span');
-    helper.textContent = 'Only devices that can actually be started are shown.';
+    helper.textContent = 'Choose a model. Items marked Not ready cannot be started yet.';
     heading.append(title, helper);
     const grid = document.createElement('div');
     grid.className = 'grix-device-picker-grid';
@@ -1049,7 +1049,7 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
       if (!available) card.classList.add('unavailable');
 
       const deviceArt = document.createElement('span');
-      deviceArt.className = 'grix-device-choice-art';
+      deviceArt.className = 'grix-device-choice-art model-' + model;
       deviceArt.innerHTML = '<span class="grix-device-choice-phone"><span class="grix-device-choice-camera"></span><span class="grix-device-choice-screen"><span class="grix-device-choice-time">9:41</span><span class="grix-device-choice-weather">☀ 24°</span><span class="grix-device-choice-icons"><i>✉</i><i>◉</i><i>▦</i><i>♪</i></span><span class="grix-device-choice-dock"></span></span></span>';
 
       const details = document.createElement('span');
@@ -1057,7 +1057,7 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
       const name = document.createElement('strong');
       name.textContent = DEVICE_MODEL_LABELS[model] || model.replace(/_/g, ' ');
       const systems = document.createElement('small');
-      systems.textContent = versions.map((version) => ANDROID_VERSION_LABELS[version] || ('Android ' + version)).join(' · ');
+      systems.textContent = versions.length ? versions.map((version) => ANDROID_VERSION_LABELS[version] || ('Android ' + version)).join(' · ') : 'No system ready';
       const state = document.createElement('span');
       state.className = 'grix-device-choice-state';
       state.textContent = selected ? 'Selected' : available ? 'Available' : 'Not ready';

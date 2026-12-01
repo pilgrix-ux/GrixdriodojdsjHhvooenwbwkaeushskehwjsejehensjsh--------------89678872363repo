@@ -776,7 +776,7 @@ export function renderGrixSettings(
     card.append(
       selectRow('Language', 'Interface language currently available', state.language, [
         { label: 'English', value: 'English' },
-      ], (value) => { state.language = 'English'; save(); }),
+      ], (value) => { state.language = value as 'English'; save(); }),
       divider(),
       switchRow('Automatic date & time', 'Use the host device date and time', state.automaticDateTime, (value) => { state.automaticDateTime = value; save(); }),
     );

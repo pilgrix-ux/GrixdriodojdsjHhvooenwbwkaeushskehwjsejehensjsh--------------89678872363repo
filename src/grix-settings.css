@@ -1,0 +1,164 @@
+/* Grix Device Center — first-party visual system */
+.grix-os-settings.grix-settings-v2 {
+  --gsc-bg: #0a1020;
+  --gsc-surface: #121d30;
+  --gsc-surface-raised: #18263b;
+  --gsc-border: rgba(153, 181, 226, .14);
+  --gsc-text: #edf3ff;
+  --gsc-muted: #92a4c1;
+  --gsc-accent: #7ca4ff;
+  --gsc-accent-soft: rgba(91, 137, 234, .17);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 100%;
+  padding: 15px 13px 21px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background:
+    radial-gradient(ellipse at 88% 0%, rgba(57, 99, 179, .18), transparent 34%),
+    linear-gradient(180deg, #0b1323 0%, var(--gsc-bg) 45%, #090e19 100%);
+  color: var(--gsc-text);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  box-sizing: border-box;
+  -webkit-overflow-scrolling: touch;
+}
+.grix-os-settings.grix-settings-v2[data-theme="light"] {
+  --gsc-bg: #f3f6fc;
+  --gsc-surface: #ffffff;
+  --gsc-surface-raised: #f4f7fc;
+  --gsc-border: #e2e9f4;
+  --gsc-text: #19263a;
+  --gsc-muted: #71819a;
+  --gsc-accent: #376fe0;
+  --gsc-accent-soft: #e9f0ff;
+  background: linear-gradient(180deg, #eef3fc 0%, #f7f9fd 100%);
+}
+.grix-os-settings.grix-settings-v2[data-theme="system"] {
+  --gsc-bg: #0a1020;
+  --gsc-surface: #121d30;
+  --gsc-surface-raised: #18263b;
+  --gsc-border: rgba(153, 181, 226, .14);
+  --gsc-text: #edf3ff;
+  --gsc-muted: #92a4c1;
+  --gsc-accent: #7ca4ff;
+  --gsc-accent-soft: rgba(91, 137, 234, .17);
+}
+.grix-settings-home-head { display:grid; gap:4px; padding:2px 2px 1px; }
+.grix-settings-eyebrow { color:var(--gsc-accent); font-size:8px; font-weight:900; letter-spacing:.19em; }
+.grix-settings-home-head strong { color:var(--gsc-text); font-size:23px; font-weight:850; letter-spacing:-.045em; line-height:1.12; }
+.grix-settings-home-head small { color:var(--gsc-muted); font-size:9px; line-height:1.5; }
+.grix-settings-device-card {
+  display:flex; align-items:center; gap:10px; min-width:0; padding:11px;
+  border:1px solid rgba(128,164,238,.28); border-radius:15px;
+  background:linear-gradient(125deg,rgba(40,71,126,.65),rgba(22,35,59,.93) 67%,rgba(22,32,51,.95));
+  box-shadow:0 10px 25px rgba(0,0,0,.16);
+}
+.grix-os-settings.grix-settings-v2[data-theme="light"] .grix-settings-device-card { background:linear-gradient(125deg,#e4ecff,#f9fbff); border-color:#d5e1fb; }
+.grix-settings-device-glyph {
+  display:grid; flex:0 0 41px; width:41px; height:41px; place-items:center; border-radius:13px;
+  background:linear-gradient(145deg,#7eaaff,#315ad1); color:white; font-size:19px; font-weight:900;
+  box-shadow:0 5px 16px rgba(52,102,209,.3);
+}
+.grix-settings-device-copy { display:grid; flex:1; min-width:0; gap:4px; }
+.grix-settings-device-copy strong { overflow:hidden; color:var(--gsc-text); font-size:11px; font-weight:800; text-overflow:ellipsis; white-space:nowrap; }
+.grix-settings-device-copy small { color:var(--gsc-muted); font-size:8px; }
+.grix-settings-device-status { padding:5px 7px; border:1px solid rgba(69,208,151,.27); border-radius:7px; background:rgba(36,166,116,.11); color:#65d5a7; font-size:7px; font-weight:900; letter-spacing:.08em; }
+.grix-settings-search { display:flex; align-items:center; gap:8px; min-height:40px; padding:0 11px; border:1px solid var(--gsc-border); border-radius:11px; background:var(--gsc-surface); color:var(--gsc-muted); }
+.grix-settings-search > span { font-size:19px; line-height:1; }
+.grix-settings-search input { flex:1; width:100%; min-width:0; border:0!important; outline:0!important; box-shadow:none!important; background:transparent!important; color:var(--gsc-text)!important; font:inherit!important; font-size:10px!important; }
+.grix-settings-search input::placeholder { color:var(--gsc-muted); }
+.grix-settings-home-list { display:grid; gap:10px; }
+.grix-settings-home-group { display:grid; padding:8px 10px 3px; border:1px solid var(--gsc-border); border-radius:14px; background:var(--gsc-surface); }
+.grix-settings-group-label { padding:2px 3px 7px; color:var(--gsc-accent); font-size:7px; font-weight:900; letter-spacing:.16em; }
+.grix-os-settings.grix-settings-v2 .grix-settings-row {
+  appearance:none; display:grid; grid-template-columns:30px minmax(0,1fr) auto; align-items:center; gap:9px;
+  width:100%; min-width:0; min-height:53px; margin:0; padding:7px 2px;
+  border:0; border-top:1px solid var(--gsc-border); border-radius:0;
+  background:transparent; box-shadow:none; color:var(--gsc-text); text-align:left; white-space:normal;
+  cursor:pointer; font:inherit;
+}
+.grix-os-settings.grix-settings-v2 .grix-settings-row:first-of-type { border-top:0; }
+.grix-os-settings.grix-settings-v2 .grix-settings-row:hover { background:var(--gsc-accent-soft); }
+.grix-os-settings.grix-settings-v2 .grix-settings-row:focus-visible { outline:2px solid var(--gsc-accent); outline-offset:-2px; border-radius:8px; }
+.grix-os-settings.grix-settings-v2 .grix-settings-row[hidden] { display:none; }
+.grix-settings-row-icon { display:grid; width:29px; height:29px; place-items:center; border:1px solid var(--gsc-border); border-radius:9px; background:var(--gsc-surface-raised); color:var(--gsc-accent); font-size:13px; font-weight:800; }
+.grix-settings-row-copy { display:grid; min-width:0; gap:3px; }
+.grix-settings-row-copy strong { color:var(--gsc-text); font-size:9px; font-weight:760; line-height:1.35; }
+.grix-settings-row-copy small { color:var(--gsc-muted); font-size:7.5px; font-weight:450; line-height:1.4; }
+.grix-settings-row-end { display:flex; align-items:center; gap:6px; color:var(--gsc-muted); }
+.grix-settings-row-end small { color:var(--gsc-muted); font-size:7px; }
+.grix-settings-row-end span { color:var(--gsc-accent); font-size:17px; }
+.grix-settings-home-foot { margin:1px 2px; color:var(--gsc-muted); font-size:7px; line-height:1.5; text-align:center; }
+.grix-settings-detail-header { display:flex; align-items:center; gap:10px; min-height:34px; }
+.grix-settings-back { appearance:none; display:grid; flex:0 0 30px; width:30px; height:30px; place-items:center; border:1px solid var(--gsc-border); border-radius:9px; background:var(--gsc-surface); color:var(--gsc-text); font-size:21px; line-height:1; cursor:pointer; }
+.grix-settings-detail-title { color:var(--gsc-text); font-size:15px; font-weight:850; letter-spacing:-.025em; }
+.grix-settings-panel { display:flex; flex-direction:column; align-items:stretch; gap:0; width:100%; min-width:0; padding:10px 11px; border:1px solid var(--gsc-border); border-radius:14px; background:var(--gsc-surface); box-shadow:0 8px 20px rgba(0,0,0,.08); }
+.grix-settings-panel-head { display:grid; gap:3px; padding:1px 1px 9px; }
+.grix-settings-panel-head strong { color:var(--gsc-text); font-size:10px; font-weight:850; }
+.grix-settings-panel-head small { color:var(--gsc-muted); font-size:7.5px; line-height:1.4; }
+.grix-settings-divider { width:100%; height:1px; margin:2px 0; background:var(--gsc-border); }
+.grix-settings-switch-row, .grix-settings-select-row { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; min-height:46px; padding:7px 1px; }
+.grix-settings-switch-row.is-disabled { opacity:.45; }
+.grix-settings-switch { appearance:none; position:relative; flex:0 0 34px; width:34px; height:20px; margin:0; border:1px solid rgba(145,163,190,.4); border-radius:20px; background:#3a465b; cursor:pointer; transition:background .15s ease,border-color .15s ease; }
+.grix-settings-switch::after { content:""; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:#e9eef8; transition:transform .15s ease; }
+.grix-settings-switch:checked { border-color:var(--gsc-accent); background:var(--gsc-accent); }
+.grix-settings-switch:checked::after { transform:translateX(14px); background:#fff; }
+.grix-settings-switch:disabled { cursor:not-allowed; }
+.grix-settings-select { flex:0 1 48%; min-width:90px; max-width:52%; min-height:29px; padding:5px 6px; border:1px solid var(--gsc-border); border-radius:8px; background:var(--gsc-surface-raised); color:var(--gsc-text); font:inherit; font-size:8px; }
+.grix-settings-range-row { display:grid; gap:7px; padding:9px 1px; }
+.grix-settings-range-head { display:flex; justify-content:space-between; gap:8px; }
+.grix-settings-range-head strong { color:var(--gsc-text); font-size:9px; font-weight:760; }
+.grix-settings-range-head span { color:var(--gsc-accent); font-size:9px; font-weight:800; font-variant-numeric:tabular-nums; }
+.grix-settings-range-row input[type="range"] { width:100%; margin:0; accent-color:var(--gsc-accent); }
+.grix-settings-helper { margin:7px 1px 1px; color:var(--gsc-muted); font-size:7.5px; line-height:1.55; }
+.grix-settings-unavailable, .grix-settings-info { display:grid; gap:5px; padding:11px; border:1px solid var(--gsc-border); border-radius:12px; background:var(--gsc-surface-raised); }
+.grix-settings-unavailable strong { color:var(--gsc-text); font-size:9px; }
+.grix-settings-unavailable p, .grix-settings-info p { margin:0; color:var(--gsc-muted); font-size:7.5px; line-height:1.5; }
+.grix-settings-unavailable span { width:max-content; padding:4px 6px; border-radius:6px; background:rgba(224,169,82,.1); color:#d5ac68; font-size:6.5px; font-weight:850; letter-spacing:.08em; text-transform:uppercase; }
+.grix-settings-wallpaper-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; padding:8px 0; }
+.grix-settings-wallpaper-choice { appearance:none; display:grid; gap:6px; min-width:0; padding:6px; border:1px solid var(--gsc-border); border-radius:10px; background:var(--gsc-surface-raised); color:var(--gsc-text); font:inherit; font-size:7px; text-align:left; cursor:pointer; }
+.grix-settings-wallpaper-choice.active { border-color:var(--gsc-accent); box-shadow:0 0 0 2px var(--gsc-accent-soft); }
+.grix-settings-wallpaper-preview { display:block; width:100%; height:43px; border-radius:7px; }
+.grix-settings-app-list, .grix-settings-file-list { display:grid; }
+.grix-settings-app-row, .grix-settings-file-row { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:47px; padding:7px 0; border-top:1px solid var(--gsc-border); }
+.grix-settings-app-copy, .grix-settings-file-copy { display:grid; flex:1; min-width:0; gap:3px; }
+.grix-settings-app-copy strong, .grix-settings-file-copy strong { overflow:hidden; color:var(--gsc-text); font-size:8.5px; font-weight:800; text-overflow:ellipsis; white-space:nowrap; }
+.grix-settings-app-copy small, .grix-settings-file-copy small { color:var(--gsc-muted); font-size:7px; }
+.grix-settings-app-actions { display:flex; align-items:center; gap:5px; }
+.grix-settings-action { min-height:26px; padding:0 8px; border:1px solid var(--gsc-border); border-radius:7px; background:var(--gsc-surface-raised); color:var(--gsc-accent); font-size:7px; font-weight:800; cursor:pointer; }
+.grix-settings-action.danger { border-color:rgba(220,113,124,.24); background:rgba(220,113,124,.08); color:#e48e97; }
+.grix-settings-system-tag { color:var(--gsc-muted); font-size:6.5px; font-weight:800; }
+.grix-settings-storage-total { color:var(--gsc-text); font-size:22px; font-weight:900; letter-spacing:-.04em; }
+.grix-settings-primary-action, .grix-settings-import-label { display:flex; align-items:center; justify-content:center; min-height:37px; margin-top:8px; padding:7px 10px; border:1px solid rgba(124,164,255,.34); border-radius:9px; background:linear-gradient(120deg,#315aa9,#4775ca); color:white; font-size:8px; font-weight:850; cursor:pointer; text-align:center; }
+.grix-settings-import-label { position:relative; background:var(--gsc-surface-raised); color:var(--gsc-text); border-color:var(--gsc-border); }
+.grix-settings-import-label input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.grix-settings-text-field { width:100%; min-height:37px; padding:8px 9px; border:1px solid var(--gsc-border); border-radius:9px; background:var(--gsc-surface-raised); color:var(--gsc-text); font:inherit; font-size:9px; }
+.grix-settings-field-title { color:var(--gsc-muted); font-size:8px; font-weight:800; }
+.grix-settings-security-status { padding:6px 0; color:#6bd3a8; font-size:8px; font-weight:700; }
+.grix-settings-metric { color:var(--gsc-text); font-size:13px; font-weight:900; letter-spacing:-.02em; }
+.grix-settings-about-row { display:flex; justify-content:space-between; gap:10px; min-height:32px; padding:7px 1px; border-bottom:1px solid var(--gsc-border); }
+.grix-settings-about-row:last-child { border-bottom:0; }
+.grix-settings-about-row span { color:var(--gsc-muted); font-size:7.5px; }
+.grix-settings-about-row strong { max-width:58%; color:var(--gsc-text); font-size:7.5px; font-weight:750; text-align:right; }
+.grix-os-settings.grix-settings-v2[data-font-scale="small"] .grix-settings-row-copy strong { font-size:8px; }
+.grix-os-settings.grix-settings-v2[data-font-scale="large"] .grix-settings-row-copy strong { font-size:10.5px; }
+.grix-os-settings.grix-settings-v2[data-font-scale="large"] .grix-settings-row-copy small { font-size:8.5px; }
+.grix-os-settings.grix-settings-v2.grix-settings-high-contrast { --gsc-muted:#c0cee3; --gsc-border:rgba(200,220,255,.34); }
+.grix-os-settings.grix-settings-v2[data-theme="light"].grix-settings-high-contrast { --gsc-muted:#485a74; --gsc-border:#b4c2d8; }
+.grix-os-settings.grix-settings-v2.grix-settings-reduced-motion *,
+.grix-os-settings.grix-settings-v2.grix-settings-reduced-motion *::before,
+.grix-os-settings.grix-settings-v2.grix-settings-reduced-motion *::after { animation:none!important; transition:none!important; scroll-behavior:auto!important; }
+.grix-os-settings.grix-settings-v2 .grix-settings-select:focus-visible,
+.grix-os-settings.grix-settings-v2 .grix-settings-action:focus-visible,
+.grix-os-settings.grix-settings-v2 .grix-settings-primary-action:focus-visible,
+.grix-os-settings.grix-settings-v2 .grix-settings-switch:focus-visible { outline:2px solid var(--gsc-accent); outline-offset:2px; }
+.grix-settings-home-group[hidden] { display:none; }
+@media (max-width:350px) {
+  .grix-settings-device-status { display:none; }
+  .grix-settings-select { min-width:82px; }
+  .grix-os-settings.grix-settings-v2 { padding-left:10px; padding-right:10px; }
+}

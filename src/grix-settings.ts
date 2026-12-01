@@ -629,7 +629,7 @@ export function renderGrixSettings(
       fileList.append(helper('Saved files could not be read in this browser.'));
     });
 
-    const backupCard = panel('Backup & restore', 'Export this phone's profile and preferences. Uploaded file contents are not included in this JSON backup yet.');
+    const backupCard = panel("Backup & restore", "Export this phone's profile and preferences. Uploaded file contents are not included in this JSON backup yet.");
     const exportButton = el('button', 'grix-settings-primary-action', 'Export phone backup') as HTMLButtonElement;
     exportButton.type = 'button';
     exportButton.addEventListener('click', () => {

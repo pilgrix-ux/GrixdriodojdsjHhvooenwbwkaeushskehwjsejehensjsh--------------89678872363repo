@@ -358,7 +358,7 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
   let phones: GrixPhone[] = [];
   let activePhoneId = '';
   let activeApp: GrixAppId | null = null;
-  let activeSettingsSection: 'home' | 'display' | 'wallpaper' | 'about' = 'home';
+  let activeSettingsSection: 'home' | 'display' | 'wallpaper' | 'apps' | 'about' = 'home';
   let orientation: 'portrait' | 'landscape' = 'portrait';
   let quickSettingsOpen = false;
   let calculatorExpression = '';
@@ -740,6 +740,7 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
     content.classList.add('grix-os-settings');
     const pageTitle = activeSettingsSection === 'display' ? 'Display'
       : activeSettingsSection === 'wallpaper' ? 'Wallpaper'
+      : activeSettingsSection === 'apps' ? 'Apps'
       : activeSettingsSection === 'about' ? 'About phone'
       : 'Settings';
 
@@ -780,6 +781,7 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
       group.append(
         makeRow('☼', 'Display', 'Brightness and screen layout', () => { activeSettingsSection = 'display'; renderPhone(); }),
         makeRow('◈', 'Wallpaper', 'Choose your phone background', () => { activeSettingsSection = 'wallpaper'; renderPhone(); }),
+        makeRow('▦', 'Apps', 'Open and manage installed apps', () => { activeSettingsSection = 'apps'; renderPhone(); }),
       );
       group.append(element('span', 'grix-os-settings-group-title grix-os-settings-group-spaced', 'SYSTEM'));
       group.append(makeRow('ⓘ', 'About phone', 'Device name and software details', () => { activeSettingsSection = 'about'; renderPhone(); }));
@@ -829,6 +831,53 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
       }
       modeGroup.append(modes);
       content.append(brightnessGroup, modeGroup);
+      return;
+    }
+
+    if (activeSettingsSection === 'apps') {
+      const appList = element('div', 'grix-os-managed-app-list');
+      for (const appId of phone.installedApps) {
+        const app = APP_LABELS[appId];
+        const row = element('article', 'grix-os-managed-app-row');
+        const icon = element('span', 'grix-os-managed-app-icon app-' + appId);
+        icon.innerHTML = APP_ICON_SVGS[appId];
+        const copy = element('span', 'grix-os-managed-app-copy');
+        copy.append(element('strong', '', app.name), element('small', '', appId === 'settings' || appId === 'store' ? 'GRIX system app' : 'Installed on this phone'));
+        const actions = element('span', 'grix-os-managed-app-actions');
+        const open = element('button', 'grix-os-managed-app-open', 'Open');
+        open.type = 'button';
+        open.addEventListener('click', () => {
+          activeApp = appId;
+          activeSettingsSection = 'home';
+          quickSettingsOpen = false;
+          persistViewState();
+          renderPhone();
+        });
+        actions.append(open);
+        if (appId !== 'settings' && appId !== 'store') {
+          const remove = element('button', 'grix-os-managed-app-remove', 'Remove');
+          remove.type = 'button';
+          remove.setAttribute('aria-label', 'Uninstall ' + app.name);
+          remove.addEventListener('click', () => {
+            phone.installedApps = phone.installedApps.filter((item) => item !== appId);
+            if (!phone.installedApps.includes('store')) phone.installedApps.push('store');
+            persistPhones();
+            renderPhoneList();
+            renderPhone();
+          });
+          actions.append(remove);
+        } else {
+          const systemLabel = element('span', 'grix-os-managed-app-system', 'System');
+          actions.append(systemLabel);
+        }
+        row.append(icon, copy, actions);
+        appList.append(row);
+      }
+      if (!phone.installedApps.length) {
+        appList.append(element('p', 'grix-os-settings-empty', 'No apps are installed.'));
+      }
+      const note = element('p', 'grix-os-settings-note', 'Settings and GRIX Store are protected system apps. Removed apps can be installed again from GRIX Store.');
+      content.append(appList, note);
       return;
     }
 

@@ -362,7 +362,10 @@ export function renderGrixSettings(
         entries: [
           { key: 'privacy', icon: '◇', title: 'Privacy & security', summary: 'Data isolation, sharing and access', search: 'privacy security isolation clipboard host files permissions' },
           { key: 'location', icon: '⌖', title: 'Location', summary: 'Location provider and test location support', search: 'location gps mock location' },
-          { key: 'accounts', icon: '◉', title: 'Accounts & sync', summary: 'Grix workspace identity and device data scope', search: 'accounts sync sign in profile cloud' },
+          { key: 'accounts', icon: '◉', title: 'Passwords & accounts', summary: 'Passwords, passkeys and account management', search: 'passwords passkeys accounts autofill sync sign in profile cloud' },
+          { key: 'google', icon: 'G', title: 'Google services', summary: 'Google account, Play services and app services', search: 'google services play store play protect google account' },
+          { key: 'wellbeing', icon: '◷', title: 'Digital wellbeing', summary: 'Screen time, app activity and focus tools', search: 'digital wellbeing screen time app timers focus bedtime usage' },
+          { key: 'safety', icon: '＋', title: 'Safety & emergency', summary: 'Emergency features and safety information', search: 'safety emergency alerts contacts sos medical' },
         ],
       },
       {

@@ -114,7 +114,7 @@ function defaults(): GrixSettingsState {
   };
 }
 
-function readState(phone: GrixSettingsPhone, accountId: string): GrixSettingsState {
+function readState(accountId: string): GrixSettingsState {
   const fallback = defaults();
   try {
     const raw = JSON.parse(localStorage.getItem(SETTINGS_PREFIX + accountId + ':' + phone.id) || '{}') as Partial<GrixSettingsState>;
@@ -149,7 +149,7 @@ export function renderGrixSettings(
   phone: GrixSettingsPhone,
   context: GrixSettingsContext,
 ): void {
-  const state = readState(phone, context.accountId);
+  const state = readState(context.accountId);
   content.classList.add('grix-os-settings', 'grix-settings-v2');
   content.dataset.theme = state.theme;
   content.dataset.fontScale = state.fontScale;
@@ -676,7 +676,7 @@ export function renderGrixSettings(
         if (source.displayProfile === 'standard' || source.displayProfile === 'compact' || source.displayProfile === 'desktop') phone.displayProfile = source.displayProfile;
         if (typeof source.brightness === 'number') phone.brightness = Math.max(35, Math.min(100, source.brightness));
         if (source.quickSettings) Object.assign(phone.quickSettings, source.quickSettings);
-        if (payload.settings) Object.assign(state, readState(phone, context.accountId), payload.settings);
+        if (payload.settings) Object.assign(state, readState(context.accountId), payload.settings);
         save();
         context.refresh();
       } catch (error) {

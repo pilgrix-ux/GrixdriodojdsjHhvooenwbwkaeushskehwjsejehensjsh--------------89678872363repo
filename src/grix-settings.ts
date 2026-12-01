@@ -727,6 +727,18 @@ export function renderGrixSettings(
     );
     addSection(card);
     addSection(unavailable('Android accounts & sync', 'Google account sign-in and Android account sync require a genuine Android runtime with the required system services.'));
+  } else if (context.section === 'google') {
+    addSection(unavailable('Google account & synchronization', 'The GRIX-native browser phone does not ship Google Play services or a Google account framework. Use a genuine Android compatibility device with licensed Google services for this workflow.'));
+    addSection(unavailable('Google Play Store & Play Protect', 'Play Store, Play Protect and Google device certification are provided only by a compatible Android image or physical device, when legitimately available.'));
+    addSection(helper('Grix does not imitate Google certification or claim Play Store availability on the native browser runtime.'));
+  } else if (context.section === 'wellbeing') {
+    addSection(unavailable('App activity & screen time', 'The current runtime does not yet collect accurate per-app foreground time, unlock counts or daily usage history.'));
+    addSection(unavailable('Focus mode & app timers', 'Focus schedules, app limits and bedtime modes need app-lifecycle and scheduling services in the GRIX runtime.'));
+    addSection(unavailable('Usage dashboard', 'A future Grix wellbeing dashboard can show per-phone app usage after usage events are collected with clear user consent.'));
+  } else if (context.section === 'safety') {
+    addSection(unavailable('Emergency calling & cellular alerts', 'The browser-native virtual phone has no SIM, cellular modem, emergency-call path or carrier emergency alert service.'));
+    addSection(unavailable('Emergency contacts & SOS', 'Emergency contact storage and SOS actions must not be simulated as real emergency services. They require an explicitly supported native device integration.'));
+    addSection(helper('Grix should clearly identify safety features that are unavailable in a virtual environment and never suggest that a browser phone can contact emergency services.'));
   } else if (context.section === 'accessibility') {
     const card = panel('Visual preferences', 'Applied to the GRIX Settings interface');
     card.append(

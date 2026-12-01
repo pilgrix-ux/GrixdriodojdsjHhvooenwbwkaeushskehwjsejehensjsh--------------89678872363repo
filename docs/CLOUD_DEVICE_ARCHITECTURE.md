@@ -107,6 +107,8 @@ The dedicated Supabase project is **Grix emulator**. Keep the following migratio
 10. `supabase/migrations/20261122004215_grixdroid_verified_oem_physical_targets.sql`
 11. `supabase/migrations/20261122004433_grixdroid_physical_worker_queue.sql`
 12. `supabase/migrations/20261128184819_grixdroid_display_resolution_actions.sql`
+13. `supabase/migrations/20261201174826_grixdroid_android_store_actions.sql`
+14. `supabase/migrations/20261201190000_grixdroid_android_17_support.sql`
 
 The worker-queue migration adds service-role-only RPCs for heartbeat, atomic provisioning claims, lease renewal, completion/failure and device-state changes. The device-controls migration adds an owner-scoped command queue. The APK-install migration adds a private `grixdroid-apks` bucket (50 MB per APK), per-account folder policies, APK-install commands and a worker claim RPC that returns the owning user ID. The owner-read policy allows a signed-in user to inspect only their own APK objects. Worker RPCs remain service-role-only and are not callable by `anon` or `authenticated`. The owner-queued `resolution` action accepts only `native`, `180p`, `360p`, `480p`, `720p`, `1080p` and `2k`; the worker maps these presets to fixed Android display sizes and rejects arbitrary dimensions.
 
@@ -116,15 +118,15 @@ Do not apply these migrations to the unrelated Pilgrix Android or GRIX CODE proj
 
 The worker host needs Node.js 20+, Android SDK Command-line Tools, Android Emulator, Android Platform Tools, and the system images you plan to offer. The worker does not download SDK components itself.
 
-For the full Android 12, 12L, 13, 14, 15 and 16 matrix, run this on the persistent worker host:
+For the full Android 12, 12L, 13, 14, 15, 16 and 17 matrix, run this on the persistent worker host:
 
 ```bash
 ANDROID_SDK_ROOT=/opt/android-sdk \
-GRIXDROID_ANDROID_API_LEVELS=31,32,33,34,35,36 \
+GRIXDROID_ANDROID_API_LEVELS=31,32,33,34,35,36,37 \
 bash scripts/install-android-system-matrix.sh
 ```
 
-The installer accepts the Android SDK licences, installs the Emulator tools and Google APIs images, verifies each installed image and checks that the Pixel 6–9 device definitions exist. It prints the exact `GRIXDROID_SYSTEM_IMAGES` and `GRIXDROID_DEVICE_MODELS` settings to copy into the private worker environment. To use Google Play Store images instead, set `GRIXDROID_ANDROID_IMAGE_TAG=google_apis_playstore` before running it; choose only API levels for which that package appears in the SDK Manager catalog.
+The installer accepts the Android SDK licences, installs the Emulator tools and the Google APIs images shown by the current SDK catalog, verifies each installed image and checks that the Pixel 6–9 device definitions exist. For recent releases it automatically chooses the `google_apis_ps16k` variant when the standard image is not listed. It prints the exact `GRIXDROID_SYSTEM_IMAGES` and `GRIXDROID_DEVICE_MODELS` settings to copy into the private worker environment. To use Google Play Store images instead, set `GRIXDROID_ANDROID_IMAGE_TAG=google_apis_playstore` before running it; choose only API levels for which that package appears in the SDK Manager catalog.
 
 Then configure the private worker:
 

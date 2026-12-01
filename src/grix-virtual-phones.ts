@@ -53,11 +53,6 @@ const PHONE_STORAGE_PREFIX = 'grixdroid.virtual-phones.v1:';
 const FILE_DATABASE = 'grixdroid-virtual-files';
 const FILE_STORE = 'files';
 const SYSTEM_APPS: GrixAppId[] = ['notes', 'calculator', 'clock', 'files', 'store', 'settings'];
-const APP_CATALOG: Array<{ id: GrixAppId; name: string; icon: string; description: string; version: string }> = [
-  { id: 'tasks', name: 'Tasks', icon: '✓', description: 'A private to-do list saved inside this phone.', version: '1.0.0' },
-  { id: 'web', name: 'Web', icon: '◎', description: 'Open websites through your device browser.', version: '1.0.0' },
-];
-
 const APP_LABELS: Record<GrixAppId, { name: string; icon: string }> = {
   notes: { name: 'Notes', icon: '✎' },
   calculator: { name: 'Calculator', icon: '÷' },

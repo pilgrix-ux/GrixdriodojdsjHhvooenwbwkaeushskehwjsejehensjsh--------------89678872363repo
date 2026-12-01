@@ -943,10 +943,11 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
       const wallpapers = element('div', 'grix-os-wallpaper-grid');
       const names: Record<GrixPhone['wallpaper'], string> = { aurora: 'Aurora', sunset: 'Sunset', midnight: 'Midnight' };
       for (const choice of ['aurora', 'sunset', 'midnight'] as const) {
-        const button = element('button', 'grix-os-wallpaper-choice wallpaper-' + choice + (phone.wallpaper === choice ? ' selected' : ''));
+        const button = element('button', 'grix-os-wallpaper-choice' + (phone.wallpaper === choice ? ' selected' : ''));
         button.type = 'button';
         button.setAttribute('aria-pressed', String(phone.wallpaper === choice));
-        button.append(element('span', 'grix-os-wallpaper-preview'), element('strong', '', names[choice]));
+        const preview = element('span', 'grix-os-wallpaper-preview wallpaper-' + choice);
+        button.append(preview, element('strong', '', names[choice]));
         button.addEventListener('click', () => {
           phone.wallpaper = choice;
           persistPhones();

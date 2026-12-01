@@ -1,0 +1,2 @@
+-- This idempotent migration entry records the repeated application of Android 17 support.
+-- The functional schema change is in 20261201201356_grixdroid_android_17_support.sql.

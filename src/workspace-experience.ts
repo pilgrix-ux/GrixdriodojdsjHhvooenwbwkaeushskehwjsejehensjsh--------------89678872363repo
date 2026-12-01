@@ -200,7 +200,7 @@ export function mountWorkspaceExperience(): void {
     '      <div class="grix-workspace-device-section" id="grix-workspace-device-section"></div>',
     '      <div class="grix-workspace-request-section" id="grix-workspace-request-section"></div>',
     '      <div class="grix-workspace-requests-section" id="grix-workspace-requests-section"></div>',
-    '      <p class="grix-workspace-footnote">Apps are installed by Android and remain with that device’s persistent app data. A live install requires an online Android worker.</p>',
+    '      <p class="grix-workspace-footnote">Apps and settings stay with each device. Open a device to see and control its real screen.</p>',
     '    </section>',
     '    <section class="grix-workspace-page" data-page-panel="sessions" hidden>',
     '      <div class="grix-workspace-page-intro"><div><h2>Session History</h2><p>Review Android sessions recorded for your account.</p></div><button class="grix-workspace-button secondary" id="grix-session-reload" type="button">Reload history</button></div>',
@@ -251,9 +251,9 @@ export function mountWorkspaceExperience(): void {
   const requestTitle = requestBox.querySelector('h3');
   const requestCopy = requestBox.querySelector('p');
   if (requestTitle) requestTitle.textContent = 'Create a device';
-  if (requestCopy) requestCopy.textContent = 'Choose a name, performance profile, Android version and Pixel model. This creates a new device and leaves your existing devices unchanged.';
+  if (requestCopy) requestCopy.textContent = 'Choose a device that is ready, give it a name, and create it. Your existing devices stay unchanged.';
   const requestSubmit = requestBox.querySelector<HTMLButtonElement>('#grix-cloud-request-submit');
-  if (requestSubmit) requestSubmit.textContent = 'Request device';
+  if (requestSubmit) requestSubmit.textContent = 'Create device';
   const profileSelect = requestBox.querySelector<HTMLSelectElement>('#grix-cloud-profile');
   if (profileSelect) {
     profileSelect.innerHTML = '<option value="compact">Lightweight</option><option value="standard" selected>Balanced</option>';

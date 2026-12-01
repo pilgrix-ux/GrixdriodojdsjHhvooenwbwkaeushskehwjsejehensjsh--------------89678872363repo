@@ -1,4 +1,5 @@
 import './grix-virtual-phones.css';
+import { renderGrixSettings } from './grix-settings';
 
 type GrixAppId = 'notes' | 'calculator' | 'clock' | 'files' | 'store' | 'settings' | 'tasks' | 'web';
 
@@ -354,7 +355,7 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
   let phones: GrixPhone[] = [];
   let activePhoneId = '';
   let activeApp: GrixAppId | null = null;
-  let activeSettingsSection: 'home' | 'display' | 'wallpaper' | 'apps' | 'storage' | 'about' = 'home';
+  let activeSettingsSection = 'home';
   let orientation: 'portrait' | 'landscape' = 'portrait';
   let quickSettingsOpen = false;
   let calculatorExpression = '';
@@ -726,256 +727,41 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
   }
 
   function renderSettings(content: HTMLElement, phone: GrixPhone): void {
-    content.classList.add('grix-os-settings');
-    const pageTitle = activeSettingsSection === 'display' ? 'Display'
-      : activeSettingsSection === 'wallpaper' ? 'Wallpaper'
-      : activeSettingsSection === 'apps' ? 'Apps'
-      : activeSettingsSection === 'storage' ? 'Storage'
-      : activeSettingsSection === 'about' ? 'About phone'
-      : 'Settings';
-
-    if (activeSettingsSection !== 'home') {
-      const detailHeader = element('div', 'grix-os-settings-detail-header');
-      const back = element('button', 'grix-os-settings-back', '‹');
-      back.type = 'button';
-      back.setAttribute('aria-label', 'Back to Settings');
-      back.addEventListener('click', () => {
-        activeSettingsSection = 'home';
+    renderGrixSettings(content, phone, {
+      accountId,
+      section: activeSettingsSection,
+      screen,
+      phone,
+      navigate(section) {
+        activeSettingsSection = section;
+        persistViewState();
         renderPhone();
-      });
-      detailHeader.append(back, element('strong', '', pageTitle));
-      content.append(detailHeader);
-    } else {
-      const profile = element('div', 'grix-os-settings-profile');
-      const avatar = element('span', 'grix-os-settings-avatar', 'G');
-      const identity = element('span', 'grix-os-settings-identity');
-      identity.append(element('strong', '', phone.name), element('small', '', 'GRIX phone · GRIX OS'));
-      profile.append(avatar, identity);
-      content.append(profile, element('p', 'grix-os-settings-caption', 'Device preferences'));
-    }
-
-    const makeRow = (icon: string, title: string, summary: string, action: () => void): HTMLButtonElement => {
-      const row = element('button', 'grix-os-settings-row') as HTMLButtonElement;
-      row.type = 'button';
-      const glyph = element('span', 'grix-os-settings-row-icon', icon);
-      const copy = element('span', 'grix-os-settings-row-copy');
-      copy.append(element('strong', '', title), element('small', '', summary));
-      row.append(glyph, copy, element('span', 'grix-os-settings-chevron', '›'));
-      row.addEventListener('click', action);
-      return row;
-    };
-
-    if (activeSettingsSection === 'home') {
-      const group = element('div', 'grix-os-settings-group');
-      group.append(element('span', 'grix-os-settings-group-title', 'DEVICE'));
-      group.append(
-        makeRow('☼', 'Display', 'Brightness and screen layout', () => { activeSettingsSection = 'display'; renderPhone(); }),
-        makeRow('◈', 'Wallpaper', 'Choose your phone background', () => { activeSettingsSection = 'wallpaper'; renderPhone(); }),
-        makeRow('▦', 'Apps', 'Open and manage installed apps', () => { activeSettingsSection = 'apps'; renderPhone(); }),
-      );
-      group.append(element('span', 'grix-os-settings-group-title grix-os-settings-group-spaced', 'STORAGE & SYSTEM'));
-      group.append(
-        makeRow('▤', 'Storage', 'Saved phone data and uploaded files', () => { activeSettingsSection = 'storage'; renderPhone(); }),
-        makeRow('ⓘ', 'About phone', 'Device name and software details', () => { activeSettingsSection = 'about'; renderPhone(); }),
-      );
-      content.append(group);
-      return;
-    }
-
-    if (activeSettingsSection === 'display') {
-      const brightnessGroup = element('section', 'grix-os-settings-control');
-      const brightnessHead = element('div', 'grix-os-settings-control-head');
-      brightnessHead.append(element('strong', '', 'Brightness'), element('span', '', phone.brightness + '%'));
-      const brightnessRange = element('input') as HTMLInputElement;
-      brightnessRange.type = 'range';
-      brightnessRange.min = '35';
-      brightnessRange.max = '100';
-      brightnessRange.value = String(phone.brightness);
-      brightnessRange.setAttribute('aria-label', 'Display brightness');
-      brightnessRange.addEventListener('input', () => {
-        phone.brightness = Number(brightnessRange.value);
-        brightnessHead.querySelector('span')!.textContent = phone.brightness + '%';
-        screen.style.setProperty('--phone-brightness', String(phone.brightness / 100));
+      },
+      persistPhone: persistPhones,
+      refresh() {
         persistPhones();
-      });
-      brightnessGroup.append(brightnessHead, brightnessRange);
-
-      const modeGroup = element('section', 'grix-os-settings-control');
-      modeGroup.append(element('strong', '', 'Screen layout'));
-      modeGroup.append(element('p', 'grix-os-settings-helper', 'Phone mode keeps the portrait screen. Desktop mode uses a wide 16:10 layout.'));
-      const modes = element('div', 'grix-os-settings-choice-row');
-      for (const option of [
-        { value: 'standard', title: 'Phone', description: 'Portrait' },
-        { value: 'desktop', title: 'Desktop', description: '16:10 wide' },
-      ] as const) {
-        const choice = element('button', 'grix-os-settings-choice' + (phone.displayProfile === option.value ? ' active' : ''));
-        choice.type = 'button';
-        choice.setAttribute('aria-pressed', String(phone.displayProfile === option.value));
-        choice.append(element('strong', '', option.title), element('small', '', option.description));
-        choice.addEventListener('click', () => {
-          phone.displayProfile = option.value;
-          orientation = option.value === 'desktop' ? 'landscape' : 'portrait';
-          persistPhones();
-          persistViewState();
-          renderPhoneList();
-          renderPhone();
-        });
-        modes.append(choice);
-      }
-      modeGroup.append(modes);
-      content.append(brightnessGroup, modeGroup);
-      return;
-    }
-
-    if (activeSettingsSection === 'apps') {
-      const appList = element('div', 'grix-os-managed-app-list');
-      for (const appId of phone.installedApps) {
-        const app = APP_LABELS[appId];
-        const row = element('article', 'grix-os-managed-app-row');
-        const icon = element('span', 'grix-os-managed-app-icon app-' + appId);
-        icon.innerHTML = APP_ICON_SVGS[appId];
-        const copy = element('span', 'grix-os-managed-app-copy');
-        copy.append(element('strong', '', app.name), element('small', '', appId === 'settings' || appId === 'store' ? 'GRIX system app' : 'Installed on this phone'));
-        const actions = element('span', 'grix-os-managed-app-actions');
-        const open = element('button', 'grix-os-managed-app-open', 'Open');
-        open.type = 'button';
-        open.addEventListener('click', () => {
-          activeApp = appId;
-          activeSettingsSection = 'home';
-          quickSettingsOpen = false;
-          persistViewState();
-          renderPhone();
-        });
-        actions.append(open);
-        if (appId !== 'settings' && appId !== 'store') {
-          const remove = element('button', 'grix-os-managed-app-remove', 'Remove');
-          remove.type = 'button';
-          remove.setAttribute('aria-label', 'Uninstall ' + app.name);
-          remove.addEventListener('click', () => {
-            phone.installedApps = phone.installedApps.filter((item) => item !== appId);
-            if (!phone.installedApps.includes('store')) phone.installedApps.push('store');
-            persistPhones();
-            renderPhoneList();
-            renderPhone();
-          });
-          actions.append(remove);
-        } else {
-          const systemLabel = element('span', 'grix-os-managed-app-system', 'System');
-          actions.append(systemLabel);
-        }
-        row.append(icon, copy, actions);
-        appList.append(row);
-      }
-      if (!phone.installedApps.length) {
-        appList.append(element('p', 'grix-os-settings-empty', 'No apps are installed.'));
-      }
-      const note = element('p', 'grix-os-settings-note', 'Settings and GRIX Store are protected system apps. Removed apps can be installed again from GRIX Store.');
-      content.append(appList, note);
-      return;
-    }
-
-    if (activeSettingsSection === 'storage') {
-      const phoneDataBytes = new Blob([JSON.stringify({
-        notes: phone.notes,
-        tasks: phone.tasks,
-        installedApps: phone.installedApps,
-        wallpaper: phone.wallpaper,
-        displayProfile: phone.displayProfile,
-        brightness: phone.brightness,
-      })]).size;
-
-      const dataCard = element('section', 'grix-os-storage-card');
-      const dataHead = element('div', 'grix-os-storage-head');
-      dataHead.append(element('span', 'grix-os-storage-icon', '▤'));
-      const dataCopy = element('div', 'grix-os-storage-copy');
-      dataCopy.append(element('strong', '', 'Phone data'), element('small', '', 'Notes, tasks, app list and preferences'));
-      dataHead.append(dataCopy, element('strong', 'grix-os-storage-size', formatBytes(phoneDataBytes)));
-      dataCard.append(dataHead);
-
-      const fileCard = element('section', 'grix-os-storage-card');
-      const fileHeader = element('div', 'grix-os-storage-file-heading');
-      const fileTitle = element('strong', '', 'Files');
-      const fileCount = element('span', '', 'Loading…');
-      fileHeader.append(fileTitle, fileCount);
-      const fileTotal = element('div', 'grix-os-storage-file-total', 'Reading saved files…');
-      const fileList = element('div', 'grix-os-storage-file-list');
-      fileCard.append(fileHeader, fileTotal, fileList);
-      content.append(dataCard, fileCard);
-
-      void listPhoneFiles(accountId, phone.id).then((files) => {
-        const totalBytes = files.reduce((total, file) => total + file.size, 0);
-        fileCount.textContent = files.length + (files.length === 1 ? ' file' : ' files');
-        fileTotal.textContent = formatBytes(totalBytes) + ' used by uploaded files';
-        fileList.replaceChildren();
-        if (!files.length) {
-          fileList.append(element('p', 'grix-os-settings-empty', 'No uploaded files are saved on this phone yet.'));
-          return;
-        }
-        for (const file of files.sort((a, b) => a.name.localeCompare(b.name))) {
-          const row = element('div', 'grix-os-storage-file-row');
-          const name = element('span', 'grix-os-storage-file-name');
-          name.append(element('strong', '', file.name), element('small', '', file.type || 'File'));
-          row.append(name, element('span', 'grix-os-storage-file-size', formatBytes(file.size)));
-          fileList.append(row);
-        }
-      }).catch((error) => {
-        fileCount.textContent = 'Unavailable';
-        fileTotal.textContent = error instanceof Error ? error.message : 'Saved files could not be read.';
-      });
-      content.append(element('p', 'grix-os-settings-note', 'These figures cover this GRIX virtual phone’s browser-saved data. They are not Android hardware storage readings.'));
-      return;
-    }
-
-    if (activeSettingsSection === 'wallpaper') {
-      const wallpaperGroup = element('section', 'grix-os-settings-control');
-      wallpaperGroup.append(element('strong', '', 'Choose a wallpaper'));
-      const wallpapers = element('div', 'grix-os-wallpaper-grid');
-      const names: Record<GrixPhone['wallpaper'], string> = { aurora: 'Aurora', sunset: 'Sunset', midnight: 'Midnight' };
-      for (const choice of ['aurora', 'sunset', 'midnight'] as const) {
-        const button = element('button', 'grix-os-wallpaper-choice' + (phone.wallpaper === choice ? ' selected' : ''));
-        button.type = 'button';
-        button.setAttribute('aria-pressed', String(phone.wallpaper === choice));
-        const preview = element('span', 'grix-os-wallpaper-preview wallpaper-' + choice);
-        button.append(preview, element('strong', '', names[choice]));
-        button.addEventListener('click', () => {
-          phone.wallpaper = choice;
-          persistPhones();
-          renderPhoneList();
-          renderPhone();
-        });
-        wallpapers.append(button);
-      }
-      wallpaperGroup.append(wallpapers);
-      content.append(wallpaperGroup);
-      return;
-    }
-
-    const nameGroup = element('section', 'grix-os-settings-control');
-    nameGroup.append(element('strong', '', 'Device name'));
-    const nameInput = element('input', 'grix-vphone-field') as HTMLInputElement;
-    nameInput.value = phone.name;
-    nameInput.maxLength = 36;
-    nameInput.autocomplete = 'off';
-    nameInput.addEventListener('change', () => {
-      phone.name = nameInput.value.trim().slice(0, 36) || 'GRIX Phone';
-      persistPhones();
-      renderPhoneList();
-      renderPhone();
+        persistViewState();
+        renderPhoneList();
+        renderPhone();
+      },
+      setDisplayProfile(profile) {
+        phone.displayProfile = profile;
+        orientation = profile === 'desktop' ? 'landscape' : 'portrait';
+        persistPhones();
+        persistViewState();
+        renderPhoneList();
+        renderPhone();
+      },
+      openApp(appId) {
+        openApp(appId as GrixAppId);
+      },
+      listFiles() {
+        return listPhoneFiles(accountId, phone.id);
+      },
+      removeFile(fileId) {
+        return removePhoneFile(fileId);
+      },
     });
-    nameGroup.append(nameInput);
-
-    const aboutGroup = element('section', 'grix-os-settings-control grix-os-about-list');
-    for (const [label, value] of [
-      ['Device', 'GRIX Virtual Phone'],
-      ['Operating system', 'GRIX OS'],
-      ['Version', '0.1'],
-      ['Runtime', 'GRIX browser environment'],
-    ]) {
-      const row = element('div', 'grix-os-about-row');
-      row.append(element('span', '', label), element('strong', '', value));
-      aboutGroup.append(row);
-    }
-    content.append(nameGroup, aboutGroup);
   }
 
   function renderTasks(content: HTMLElement, phone: GrixPhone): void {

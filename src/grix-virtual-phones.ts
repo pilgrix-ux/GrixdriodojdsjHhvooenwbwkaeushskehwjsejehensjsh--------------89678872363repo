@@ -973,6 +973,7 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
     const phone = activePhone();
     selectedName.textContent = phone.name;
     deviceSelect.value = phone.id;
+    controlsRail.hidden = !deviceControlsVisible;
     frame.style.setProperty('--grix-device-scale', deviceScale === 'auto' ? '1' : String(Number(deviceScale) / 100));
     if (developerToolsVisible) renderDeveloperTools(phone);
     selectedProfile.textContent = phone.displayProfile === 'desktop'

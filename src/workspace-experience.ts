@@ -196,7 +196,7 @@ export function mountWorkspaceExperience(): void {
     '      <div id="grix-virtual-phone-root"></div>',
     '    </section>',
     '    <section class="grix-workspace-page" data-page-panel="sandbox" hidden>',
-    '      <div class="grix-workspace-page-intro"><div><h2>Android App Store</h2><p>Choose an Android device, then open Google Play or F-Droid to install apps that run on that device.</p></div></div>',
+    '      <div class="grix-workspace-page-intro"><div><h2>Choose your device</h2><p>Select a real supported device, choose its Android system, then open the live device screen in its own frame.</p></div></div>',
     '      <div class="grix-workspace-device-section" id="grix-workspace-device-section"></div>',
     '      <div class="grix-workspace-request-section" id="grix-workspace-request-section"></div>',
     '      <div class="grix-workspace-requests-section" id="grix-workspace-requests-section"></div>',

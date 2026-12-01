@@ -358,7 +358,7 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
   let phones: GrixPhone[] = [];
   let activePhoneId = '';
   let activeApp: GrixAppId | null = null;
-  let activeSettingsSection: 'home' | 'display' | 'wallpaper' | 'apps' | 'about' = 'home';
+  let activeSettingsSection: 'home' | 'display' | 'wallpaper' | 'apps' | 'storage' | 'about' = 'home';
   let orientation: 'portrait' | 'landscape' = 'portrait';
   let quickSettingsOpen = false;
   let calculatorExpression = '';
@@ -741,6 +741,7 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
     const pageTitle = activeSettingsSection === 'display' ? 'Display'
       : activeSettingsSection === 'wallpaper' ? 'Wallpaper'
       : activeSettingsSection === 'apps' ? 'Apps'
+      : activeSettingsSection === 'storage' ? 'Storage'
       : activeSettingsSection === 'about' ? 'About phone'
       : 'Settings';
 
@@ -783,8 +784,11 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
         makeRow('◈', 'Wallpaper', 'Choose your phone background', () => { activeSettingsSection = 'wallpaper'; renderPhone(); }),
         makeRow('▦', 'Apps', 'Open and manage installed apps', () => { activeSettingsSection = 'apps'; renderPhone(); }),
       );
-      group.append(element('span', 'grix-os-settings-group-title grix-os-settings-group-spaced', 'SYSTEM'));
-      group.append(makeRow('ⓘ', 'About phone', 'Device name and software details', () => { activeSettingsSection = 'about'; renderPhone(); }));
+      group.append(element('span', 'grix-os-settings-group-title grix-os-settings-group-spaced', 'STORAGE & SYSTEM'));
+      group.append(
+        makeRow('▤', 'Storage', 'Saved phone data and uploaded files', () => { activeSettingsSection = 'storage'; renderPhone(); }),
+        makeRow('ⓘ', 'About phone', 'Device name and software details', () => { activeSettingsSection = 'about'; renderPhone(); }),
+      );
       content.append(group);
       return;
     }
@@ -878,6 +882,58 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
       }
       const note = element('p', 'grix-os-settings-note', 'Settings and GRIX Store are protected system apps. Removed apps can be installed again from GRIX Store.');
       content.append(appList, note);
+      return;
+    }
+
+    if (activeSettingsSection === 'storage') {
+      const phoneDataBytes = new Blob([JSON.stringify({
+        notes: phone.notes,
+        tasks: phone.tasks,
+        installedApps: phone.installedApps,
+        wallpaper: phone.wallpaper,
+        displayProfile: phone.displayProfile,
+        brightness: phone.brightness,
+      })]).size;
+
+      const dataCard = element('section', 'grix-os-storage-card');
+      const dataHead = element('div', 'grix-os-storage-head');
+      dataHead.append(element('span', 'grix-os-storage-icon', '▤'));
+      const dataCopy = element('div', 'grix-os-storage-copy');
+      dataCopy.append(element('strong', '', 'Phone data'), element('small', '', 'Notes, tasks, app list and preferences'));
+      dataHead.append(dataCopy, element('strong', 'grix-os-storage-size', formatBytes(phoneDataBytes)));
+      dataCard.append(dataHead);
+
+      const fileCard = element('section', 'grix-os-storage-card');
+      const fileHeader = element('div', 'grix-os-storage-file-heading');
+      const fileTitle = element('strong', '', 'Files');
+      const fileCount = element('span', '', 'Loading…');
+      fileHeader.append(fileTitle, fileCount);
+      const fileTotal = element('div', 'grix-os-storage-file-total', 'Reading saved files…');
+      const fileList = element('div', 'grix-os-storage-file-list');
+      fileCard.append(fileHeader, fileTotal, fileList);
+      content.append(dataCard, fileCard);
+
+      void listPhoneFiles(accountId, phone.id).then((files) => {
+        const totalBytes = files.reduce((total, file) => total + file.size, 0);
+        fileCount.textContent = files.length + (files.length === 1 ? ' file' : ' files');
+        fileTotal.textContent = formatBytes(totalBytes) + ' used by uploaded files';
+        fileList.replaceChildren();
+        if (!files.length) {
+          fileList.append(element('p', 'grix-os-settings-empty', 'No uploaded files are saved on this phone yet.'));
+          return;
+        }
+        for (const file of files.sort((a, b) => a.name.localeCompare(b.name))) {
+          const row = element('div', 'grix-os-storage-file-row');
+          const name = element('span', 'grix-os-storage-file-name');
+          name.append(element('strong', '', file.name), element('small', '', file.type || 'File'));
+          row.append(name, element('span', 'grix-os-storage-file-size', formatBytes(file.size)));
+          fileList.append(row);
+        }
+      }).catch((error) => {
+        fileCount.textContent = 'Unavailable';
+        fileTotal.textContent = error instanceof Error ? error.message : 'Saved files could not be read.';
+      });
+      content.append(element('p', 'grix-os-settings-note', 'These figures cover this GRIX virtual phone’s browser-saved data. They are not Android hardware storage readings.'));
       return;
     }
 

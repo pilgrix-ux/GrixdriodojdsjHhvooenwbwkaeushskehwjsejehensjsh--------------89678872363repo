@@ -762,3 +762,55 @@
   .grix-os-managed-app-actions { flex-direction:column; align-items:stretch; }
   .grix-os-managed-app-open, .grix-os-managed-app-remove { min-height:24px; }
 }
+
+
+/* Storage shows the current virtual phone's stored data and file records. */
+.grix-os-storage-card {
+  display:grid;
+  gap:10px;
+  width:100%;
+  min-width:0;
+  margin:0 0 10px;
+  padding:12px;
+  border:1px solid #e5eaf2;
+  border-radius:12px;
+  background:#fff;
+}
+.grix-os-storage-head {
+  display:grid;
+  grid-template-columns:34px minmax(0,1fr) auto;
+  align-items:center;
+  gap:9px;
+}
+.grix-os-storage-icon {
+  display:grid;
+  width:34px;
+  height:34px;
+  place-items:center;
+  border-radius:10px;
+  background:#e7f0ff;
+  color:#3474ce;
+  font-size:15px;
+}
+.grix-os-storage-copy { display:grid; min-width:0; gap:4px; }
+.grix-os-storage-copy strong { color:#30415b; font-size:10px; font-weight:750; }
+.grix-os-storage-copy small { color:#8793a6; font-size:8px; line-height:1.4; }
+.grix-os-storage-size { color:#344a6a; font-size:10px; font-weight:800; white-space:nowrap; }
+.grix-os-storage-file-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.grix-os-storage-file-heading strong { color:#34455f; font-size:10px; }
+.grix-os-storage-file-heading span { color:#8793a6; font-size:8px; }
+.grix-os-storage-file-total { color:#7586a0; font-size:8px; }
+.grix-os-storage-file-list { display:grid; }
+.grix-os-storage-file-row {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  min-width:0;
+  min-height:38px;
+  border-top:1px solid #edf0f5;
+}
+.grix-os-storage-file-name { display:grid; min-width:0; gap:3px; }
+.grix-os-storage-file-name strong { overflow:hidden; color:#43536d; font-size:8px; text-overflow:ellipsis; white-space:nowrap; }
+.grix-os-storage-file-name small { color:#9aa4b3; font-size:7px; }
+.grix-os-storage-file-size { color:#6f7f98; font-size:8px; white-space:nowrap; }

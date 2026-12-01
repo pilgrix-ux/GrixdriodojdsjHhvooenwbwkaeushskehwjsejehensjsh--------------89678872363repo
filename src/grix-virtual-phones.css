@@ -575,7 +575,7 @@
     overflow:hidden;
   }
   .grix-vphone-frame {
-    width:min(82vw,286px,calc(45dvh - 50px));
+    width:min(calc(100vw - 32px),360px,calc(45dvh - 20px));
     max-width:100%;
     max-height:none;
   }
@@ -602,7 +602,7 @@
   }
 }
 @media (max-width:420px) {
-  .grix-vphone-frame { width:min(84vw,286px,calc(45dvh - 50px)); }
+  .grix-vphone-frame { width:min(calc(100vw - 24px),360px,calc(45dvh - 20px)); }
   .grix-vphone-frame.desktop { width:calc(100vw - 18px); }
 }
 
@@ -616,3 +616,96 @@
 .grix-vphone-quick-mode-button { min-height:38px; border:1px solid rgba(222,232,255,.16); border-radius:9px; background:rgba(255,255,255,.06); color:#dce6f7; font-size:9px; font-weight:750; }
 .grix-vphone-quick-mode-button.active { border-color:rgba(118,176,255,.62); background:#276ac0; color:#fff; }
 .grix-vphone-quick-mode .grix-vphone-quick-kicker { color:#aebed8; }
+
+
+/* GRIX Settings — real, readable preference rows, not browser-default buttons */
+.grix-os-settings {
+  display:flex; flex-direction:column; align-items:stretch; gap:0; width:100%;
+  min-width:0; min-height:100%; padding:14px 13px 18px; overflow-y:auto;
+  background:#f5f7fb; color:#263650; box-sizing:border-box; -webkit-overflow-scrolling:touch;
+}
+.grix-os-settings *, .grix-os-settings *::before, .grix-os-settings *::after { box-sizing:border-box; }
+.grix-os-settings-profile {
+  display:flex; align-items:center; gap:11px; width:100%; min-height:62px; padding:10px 11px;
+  border:1px solid #e7ebf2; border-radius:13px; background:#fff;
+}
+.grix-os-settings-avatar {
+  display:grid; flex:0 0 39px; width:39px; height:39px; place-items:center; border-radius:12px;
+  background:linear-gradient(145deg,#399bff,#2354cc); color:#fff; font-size:16px; font-weight:850;
+}
+.grix-os-settings-identity { display:grid; flex:1; min-width:0; gap:4px; }
+.grix-os-settings-identity strong { overflow:hidden; color:#24334d; font-size:11px; font-weight:750; text-overflow:ellipsis; white-space:nowrap; }
+.grix-os-settings-identity small { color:#8793a6; font-size:8px; }
+.grix-os-settings-caption { margin:13px 2px 9px; color:#78879d; font-size:9px; font-weight:650; }
+.grix-os-settings-group { display:flex; flex-direction:column; align-items:stretch; width:100%; min-width:0; gap:0; }
+.grix-os-settings-group-title { display:block; margin:12px 0 4px 3px; color:#75859e; font-size:8px; font-weight:850; letter-spacing:.12em; }
+.grix-os-settings-group-spaced { margin-top:17px; }
+.grix-os-settings-row {
+  appearance:none; -webkit-appearance:none; display:grid;
+  grid-template-columns:34px minmax(0,1fr) 15px; align-items:center; gap:10px;
+  width:100%; min-width:0; min-height:62px; margin:0; padding:9px 3px;
+  border:0; border-bottom:1px solid #e5eaf1; border-radius:0;
+  background:transparent; box-shadow:none; color:#2b3b55; text-align:left;
+  white-space:normal; cursor:pointer; font:inherit;
+}
+.grix-os-settings-row:hover { background:#edf3fc; }
+.grix-os-settings-row:active { background:#e7eef9; }
+.grix-os-settings-row:focus-visible { outline:2px solid #6d9ee8; outline-offset:-2px; border-radius:8px; }
+.grix-os-settings-row-icon {
+  display:grid; flex:0 0 34px; width:34px; height:34px; place-items:center;
+  border-radius:11px; background:#e7f0ff; color:#3474ce; font-size:16px; line-height:1;
+}
+.grix-os-settings-row-copy { display:grid; min-width:0; gap:4px; text-align:left; }
+.grix-os-settings-row-copy strong { display:block; color:#293a54; font-size:10px; font-weight:750; line-height:1.3; }
+.grix-os-settings-row-copy small { display:block; color:#8592a6; font-size:8px; font-weight:450; line-height:1.4; white-space:normal; }
+.grix-os-settings-chevron { display:block; color:#9aa6b8; font-size:19px; line-height:1; text-align:right; }
+.grix-os-settings-detail-header { display:flex; align-items:center; gap:10px; width:100%; min-height:40px; margin:0 0 12px; }
+.grix-os-settings-back {
+  appearance:none; display:grid; flex:0 0 30px; width:30px; height:30px; place-items:center; padding:0;
+  border:1px solid #e3e9f2; border-radius:9px; background:#fff; color:#47658f; font-size:22px; line-height:1; cursor:pointer;
+}
+.grix-os-settings-detail-header strong { color:#293a54; font-size:13px; font-weight:800; }
+.grix-os-settings-control {
+  display:flex; flex-direction:column; align-items:stretch; gap:11px; width:100%; min-width:0;
+  margin:0 0 10px; padding:12px; border:1px solid #e5eaf2; border-radius:12px; background:#fff;
+}
+.grix-os-settings-control > strong, .grix-os-settings-control-head strong { color:#34455f; font-size:10px; font-weight:750; }
+.grix-os-settings-control-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.grix-os-settings-control-head span { color:#6981a5; font-size:10px; font-weight:750; }
+.grix-os-settings-control input[type="range"] { width:100%; margin:2px 0; accent-color:#347ee0; }
+.grix-os-settings-helper { margin:-4px 0 0; color:#8491a5; font-size:8px; line-height:1.5; }
+.grix-os-settings-choice-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; width:100%; }
+.grix-os-settings-choice {
+  appearance:none; display:grid; align-content:center; gap:5px; min-width:0; min-height:57px; padding:9px;
+  border:1px solid #e2e8f1; border-radius:10px; background:#fbfcfe; color:#566780; text-align:left; cursor:pointer;
+}
+.grix-os-settings-choice strong { display:block; color:#35465f; font-size:9px; font-weight:800; }
+.grix-os-settings-choice small { display:block; color:#8794a8; font-size:8px; }
+.grix-os-settings-choice.active { border-color:#8fb4ee; background:#edf5ff; box-shadow:0 0 0 2px rgba(60,125,220,.08); }
+.grix-os-settings input[type="text"], .grix-os-settings input:not([type]) {
+  width:100%; min-width:0; min-height:38px; padding:8px 10px;
+  border:1px solid #dfe6f0; border-radius:9px; background:#fff; color:#293a54; font-size:10px;
+}
+.grix-os-settings .grix-vphone-field:focus { border-color:#8db4ee; outline:0; box-shadow:0 0 0 3px rgba(65,126,214,.1); }
+.grix-os-wallpaper-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; width:100%; }
+.grix-os-wallpaper-choice {
+  appearance:none; display:grid; gap:6px; min-width:0; padding:6px;
+  border:1px solid #e3e9f2; border-radius:10px; background:#fff; color:#60708a; font-size:8px; text-align:left; cursor:pointer;
+}
+.grix-os-wallpaper-choice.selected { border-color:#8fb3ec; background:#f0f6ff; }
+.grix-os-wallpaper-preview { display:block; width:100%; height:46px; border-radius:7px; }
+.grix-os-wallpaper-preview.wallpaper-aurora { background:radial-gradient(circle at 20% 20%,#7dc9c2,transparent 42%),linear-gradient(145deg,#172f55,#6749a5); }
+.grix-os-wallpaper-preview.wallpaper-sunset { background:radial-gradient(circle at 78% 20%,#ffd18f,transparent 35%),linear-gradient(145deg,#783c66,#d26b65,#e6ad70); }
+.grix-os-wallpaper-preview.wallpaper-midnight { background:radial-gradient(circle at 70% 25%,#6271af,transparent 34%),linear-gradient(150deg,#0c1426,#1a2440,#52628f); }
+.grix-os-about-list { gap:0; }
+.grix-os-about-row { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:34px; border-bottom:1px solid #edf0f5; }
+.grix-os-about-row:last-child { border-bottom:0; }
+.grix-os-about-row span { color:#8290a4; font-size:8px; }
+.grix-os-about-row strong { color:#46556d; font-size:8px; text-align:right; }
+@media (max-width:760px) {
+  .grix-vphone-frame { width:min(calc(100vw - 28px),360px,calc(45dvh - 20px)); }
+  .grix-vphone-frame.desktop { width:min(calc(100vw - 22px),560px); }
+}
+@media (max-width:420px) {
+  .grix-vphone-frame { width:min(calc(100vw - 20px),360px,calc(45dvh - 20px)); }
+}

@@ -94,7 +94,7 @@ function safePercent(value: unknown, fallback: number): number {
 
 function defaults(): GrixSettingsState {
   return {
-    theme: 'system',
+    theme: 'dark',
     reduceMotion: false,
     highContrast: false,
     fontScale: 'normal',
@@ -121,7 +121,7 @@ function readState(phone: GrixSettingsPhone, accountId: string): GrixSettingsSta
     return {
       ...fallback,
       ...raw,
-      theme: raw.theme === 'dark' || raw.theme === 'light' ? raw.theme : 'system',
+      theme: raw.theme === 'light' ? 'light' : 'dark',
       reduceMotion: raw.reduceMotion === true,
       highContrast: raw.highContrast === true,
       fontScale: raw.fontScale === 'small' || raw.fontScale === 'large' ? raw.fontScale : 'normal',

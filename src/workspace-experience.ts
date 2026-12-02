@@ -196,11 +196,11 @@ export function mountWorkspaceExperience(): void {
     '      <div id="grix-virtual-phone-root"></div>',
     '    </section>',
     '    <section class="grix-workspace-page" data-page-panel="sandbox" hidden>',
-    '      <div class="grix-workspace-page-intro"><div><h2>Android App Store</h2><p>Choose an Android device, then open Google Play or F-Droid to install apps that run on that device.</p></div></div>',
+    '      <div class="grix-workspace-page-intro"><div><h2>Choose your device</h2><p>Select a real supported device, choose its Android system, then open the live device screen in its own frame.</p></div></div>',
     '      <div class="grix-workspace-device-section" id="grix-workspace-device-section"></div>',
     '      <div class="grix-workspace-request-section" id="grix-workspace-request-section"></div>',
     '      <div class="grix-workspace-requests-section" id="grix-workspace-requests-section"></div>',
-    '      <p class="grix-workspace-footnote">Apps are installed by Android and remain with that device’s persistent app data. A live install requires an online Android worker.</p>',
+    '      <p class="grix-workspace-footnote">Apps and settings stay with each device. Open a device to see and control its real screen.</p>',
     '    </section>',
     '    <section class="grix-workspace-page" data-page-panel="sessions" hidden>',
     '      <div class="grix-workspace-page-intro"><div><h2>Session History</h2><p>Review Android sessions recorded for your account.</p></div><button class="grix-workspace-button secondary" id="grix-session-reload" type="button">Reload history</button></div>',
@@ -250,10 +250,10 @@ export function mountWorkspaceExperience(): void {
   requestHeading.querySelector('p')!.textContent = 'See the progress of devices you have requested.';
   const requestTitle = requestBox.querySelector('h3');
   const requestCopy = requestBox.querySelector('p');
-  if (requestTitle) requestTitle.textContent = 'Create a device';
-  if (requestCopy) requestCopy.textContent = 'Choose a name, performance profile, Android version and Pixel model. This creates a new device and leaves your existing devices unchanged.';
+  if (requestTitle) requestTitle.textContent = 'Choose your device';
+  if (requestCopy) requestCopy.textContent = 'Choose the device model first. Then select its Android release, name it, and create your device. Existing devices stay unchanged.';
   const requestSubmit = requestBox.querySelector<HTMLButtonElement>('#grix-cloud-request-submit');
-  if (requestSubmit) requestSubmit.textContent = 'Request device';
+  if (requestSubmit) requestSubmit.textContent = 'Create device';
   const profileSelect = requestBox.querySelector<HTMLSelectElement>('#grix-cloud-profile');
   if (profileSelect) {
     profileSelect.innerHTML = '<option value="compact">Lightweight</option><option value="standard" selected>Balanced</option>';
@@ -264,34 +264,36 @@ export function mountWorkspaceExperience(): void {
   dashboard.replaceChildren(shell);
   if (deviceSection) deviceSection.append(viewer);
 
-  // Appetize-style device workspace: keep the real device inventory, request
-  // queue and live viewer, but arrange them around a focused device stage.
+  // Put model selection first. The live Android stream and existing devices
+  // follow underneath, so the first interaction is always choosing hardware.
   const sandboxPage = shell.querySelector<HTMLElement>('[data-page-panel="sandbox"]');
   if (sandboxPage && deviceSection && requestSection && requestsSection) {
+    const deviceSelection = create('section', 'grix-appetize-device-selection');
+    deviceSelection.append(requestSection);
+
     const sandboxLayout = create('div', 'grix-appetize-layout');
     const stage = create('section', 'grix-appetize-stage');
     const stageHeader = create('div', 'grix-appetize-stage-header');
     const stageTitle = create('div', 'grix-appetize-stage-title');
     stageTitle.append(
       create('strong', '', 'Live Android screen'),
-      create('span', '', 'The actual display from your selected emulator or connected phone')
+      create('span', '', 'The actual display from your started device')
     );
     const stageStatus = create('span', 'grix-appetize-status', 'No live device connected');
     stageHeader.append(stageTitle, stageStatus);
     const preview = create('div', 'grix-appetize-preview');
     preview.classList.add('grix-appetize-preview-empty');
-    preview.innerHTML = '<div class="grix-appetize-offline-state"><span class="grix-appetize-offline-kicker">REAL ANDROID STREAM</span><strong>No live Android screen</strong><p>Connect a compatible Android worker and start a device. Its actual Android display will appear here.</p></div>';
+    preview.innerHTML = '<div class="grix-appetize-offline-state"><span class="grix-appetize-offline-kicker">REAL ANDROID STREAM</span><strong>No live Android screen</strong><p>Choose and start a device. Its actual Android display will appear here when the worker is connected.</p></div>';
     const deviceInventory = create('div', 'grix-appetize-inventory');
     deviceInventory.append(deviceSection);
     stage.append(stageHeader, preview, deviceInventory);
-    const inspector = create('aside', 'grix-appetize-inspector');
-    const inspectorHeading = create('div', 'grix-appetize-inspector-heading');
-    inspectorHeading.append(create('strong', '', 'Session tools'), create('span', '', 'DEVICE SETUP'));
-    inspector.append(inspectorHeading, requestSection);
+
     const activity = create('section', 'grix-appetize-activity');
     activity.append(requestsSection);
-    sandboxLayout.append(stage, inspector, activity);
+    sandboxLayout.append(stage, activity);
+
     const footnote = sandboxPage.querySelector<HTMLElement>('.grix-workspace-footnote');
+    sandboxPage.insertBefore(deviceSelection, footnote || null);
     sandboxPage.insertBefore(sandboxLayout, footnote || null);
   }
 
@@ -870,5 +872,5 @@ export function mountWorkspaceExperience(): void {
   loadLocalOrganization();
   renderGroupFilters();
   setupWorkspaceSettings();
-  switchPage('virtual-phones');
+  switchPage('sandbox');
 }

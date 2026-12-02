@@ -125,7 +125,8 @@ test('maps Android API levels to selectable Android releases', () => {
   assert.equal(androidVersionForApiLevel(34), '14');
   assert.equal(androidVersionForApiLevel(35), '15');
   assert.equal(androidVersionForApiLevel(36), '16');
-  assert.throws(() => androidVersionForApiLevel(37), /supported GRIXDroid range/);
+  assert.equal(androidVersionForApiLevel(37), '17');
+  assert.throws(() => androidVersionForApiLevel(38), /supported GRIXDroid range/);
 });
 
 test('parses the official Google Play Android Emulator system image', () => {
@@ -162,12 +163,13 @@ test('Android Emulator workers advertise only supported Pixel AVD device definit
       'system-images;android-34;google_apis_playstore;x86_64',
       'system-images;android-35;google_apis_playstore;x86_64',
       'system-images;android-36;google_apis_playstore;x86_64',
+      'system-images;android-37;google_apis_ps16k;x86_64',
     ].join(','),
     GRIXDROID_DEVICE_MODELS: 'pixel_7,pixel_8,pixel_9',
   });
-  assert.deepEqual(config.systemImages.map((image) => image.androidVersion), ['14', '15', '16']);
+  assert.deepEqual(config.systemImages.map((image) => image.androidVersion), ['14', '15', '16', '17']);
   assert.deepEqual(config.deviceModels, ['pixel_7', 'pixel_8', 'pixel_9']);
-  assert.throws(() => getWorkerConfig({ GRIXDROID_SYSTEM_IMAGES: 'system-images;android-37;google_apis;x86_64' }), /supported GRIXDroid range/);
+  assert.throws(() => getWorkerConfig({ GRIXDROID_SYSTEM_IMAGES: 'system-images;android-38;google_apis;x86_64' }), /supported GRIXDroid range/);
   assert.throws(() => getWorkerConfig({ GRIXDROID_DEVICE_MODELS: 'pixel_7; rm -rf' }), /supported Android Emulator device model IDs/);
   for (const model of ['samsung_galaxy_s22', 'samsung_galaxy_s23', 'samsung_galaxy_s24', 'samsung_galaxy_s24_ultra', 'oppo_find_x8_pro', 'xiaomi_14_ultra']) {
     assert.throws(

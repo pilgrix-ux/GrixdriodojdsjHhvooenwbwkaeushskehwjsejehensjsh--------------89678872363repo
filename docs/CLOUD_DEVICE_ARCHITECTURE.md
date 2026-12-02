@@ -107,6 +107,9 @@ The dedicated Supabase project is **Grix emulator**. Keep the following migratio
 10. `supabase/migrations/20261122004215_grixdroid_verified_oem_physical_targets.sql`
 11. `supabase/migrations/20261122004433_grixdroid_physical_worker_queue.sql`
 12. `supabase/migrations/20261128184819_grixdroid_display_resolution_actions.sql`
+13. `supabase/migrations/20261201174826_grixdroid_android_store_actions.sql`
+14. `supabase/migrations/20261201201356_grixdroid_android_17_support.sql`
+15. `supabase/migrations/20261201201420_grixdroid_android_17_support.sql` (idempotent migration-ledger sync)
 
 The worker-queue migration adds service-role-only RPCs for heartbeat, atomic provisioning claims, lease renewal, completion/failure and device-state changes. The device-controls migration adds an owner-scoped command queue. The APK-install migration adds a private `grixdroid-apks` bucket (50 MB per APK), per-account folder policies, APK-install commands and a worker claim RPC that returns the owning user ID. The owner-read policy allows a signed-in user to inspect only their own APK objects. Worker RPCs remain service-role-only and are not callable by `anon` or `authenticated`. The owner-queued `resolution` action accepts only `native`, `180p`, `360p`, `480p`, `720p`, `1080p` and `2k`; the worker maps these presets to fixed Android display sizes and rejects arbitrary dimensions.
 
@@ -114,14 +117,17 @@ Do not apply these migrations to the unrelated Pilgrix Android or GRIX CODE proj
 
 ### Worker host setup
 
-The worker host needs Node.js 20+, Android SDK Command-line Tools, Android Emulator, Android Platform Tools, and a downloaded x86_64 system image. Install/accept the Android SDK packages using the SDK Manager on the host. The worker does not download SDK components itself.
+The worker host needs Node.js 20+, Android SDK Command-line Tools, Android Emulator, Android Platform Tools, and the system images you plan to offer. The worker does not download SDK components itself.
 
-Example SDK components:
+For the full Android 12, 12L, 13, 14, 15, 16 and 17 matrix, run this on the persistent worker host:
 
 ```bash
-sdkmanager --licenses
-sdkmanager "platform-tools" "emulator" "system-images;android-35;google_apis_playstore;x86_64"
+ANDROID_SDK_ROOT=/opt/android-sdk \
+GRIXDROID_ANDROID_API_LEVELS=31,32,33,34,35,36,37 \
+bash scripts/install-android-system-matrix.sh
 ```
+
+The installer accepts the Android SDK licences, installs the Emulator tools and the Google APIs images shown by the current SDK catalog, verifies each installed image and checks that the Pixel 6–9 device definitions exist. For recent releases it automatically chooses the `google_apis_ps16k` variant when the standard image is not listed. It prints the exact `GRIXDROID_SYSTEM_IMAGES` and `GRIXDROID_DEVICE_MODELS` settings to copy into the private worker environment. To use Google Play Store images instead, set `GRIXDROID_ANDROID_IMAGE_TAG=google_apis_playstore` before running it; choose only API levels for which that package appears in the SDK Manager catalog.
 
 Then configure the private worker:
 
@@ -129,7 +135,7 @@ Then configure the private worker:
 cp .env.worker.example .env.worker
 ```
 
-Set `SUPABASE_URL`, a server-only `SUPABASE_API_KEY` (`sb_secret_...`) and `SUPABASE_SERVICE_ROLE_JWT` (the legacy service_role JWT used for the worker RPC role claim), `GRIXDROID_WORKER_ID` (a stable UUID), `ANDROID_SDK_ROOT`, and `GRIXDROID_DATA_ROOT`. To keep the default single target, install Android 15 / Pixel 7. To offer more versions, install each additional SDK image and set `GRIXDROID_SYSTEM_IMAGES` to a comma-separated list of its exact package names. Set `GRIXDROID_DEVICE_MODELS` to the comma-separated AVD IDs installed in that SDK. For example, API 34, 35 and 36 can be enabled together with `pixel_7,pixel_8,pixel_9`; the website will display only matching combinations from a fresh worker heartbeat. The worker sends the secret API key only through `apikey` and the JWT only through `Authorization: Bearer`. Keep `.env.worker` out of Git and never copy either value into a `VITE_` variable. A legacy-only `SUPABASE_SERVICE_ROLE_KEY` variable remains available as a temporary fallback.
+Set `SUPABASE_URL`, a server-only `SUPABASE_API_KEY` (`sb_secret_...`) and `SUPABASE_SERVICE_ROLE_JWT` (the legacy service_role JWT used for the worker RPC role claim), `GRIXDROID_WORKER_ID` (a stable UUID), `ANDROID_SDK_ROOT`, and `GRIXDROID_DATA_ROOT`. For a single target, install Android 15 / Pixel 7. For the full matrix, use the installer above and set its generated `GRIXDROID_SYSTEM_IMAGES` and `GRIXDROID_DEVICE_MODELS` values. The website will show only model/version combinations present in a fresh worker heartbeat. The worker sends the secret API key only through `apikey` and the JWT only through `Authorization: Bearer`. Keep `.env.worker` out of Git and never copy either value into a `VITE_` variable. A legacy-only `SUPABASE_SERVICE_ROLE_KEY` variable remains available as a temporary fallback.
 
 Start it from the repository root:
 
@@ -137,8 +143,6 @@ Start it from the repository root:
 npm ci
 npm run device-worker
 ```
-
-The first heartbeat creates/updates the worker record. The worker then begins claiming queued requests. Its API defaults to `127.0.0.1:8788`; when no local API token is configured, it generates one and prints it once at startup.
 
 ### No-KVM development mode
 
@@ -186,7 +190,7 @@ This is the control-plane/data-model foundation, not an Appetize.io replacement 
 - No public network egress/IP isolation is provisioned yet.
 - No Google Play packages are redistributed by GRIXDroid.
 
-The database migrations include provider-specific target discovery: the Android Emulator worker exposes Pixel AVD targets, while Samsung/OPPO/Xiaomi models are claimable only from a verified physical-device capability record. The physical worker code is present, but no OEM handset worker is enrolled yet. The connected backend still has zero registered workers and zero provisioned devices. The next deployment milestone is to install the Pixel worker on a durable virtualization host, connect dedicated physical handsets to individual physical workers, configure MediaMTX and the Vercel frontend variable, then run end-to-end boot, touch, cleanup, reconnect and WHEP playback tests. This repository change does not create or purchase hosting.
+The database migrations include provider-specific target discovery: the Android Emulator worker exposes Pixel AVD targets, while Samsung/OPPO/Xiaomi models are claimable only from a verified physical-device capability record. The physical worker code is present, but no OEM handset worker is enrolled yet. The connected backend currently has zero registered workers and zero provisioned devices. The model picker therefore keeps the hardware catalogue visible with Not connected labels and disables device creation until a matching worker reports a ready Android/version combination. The next deployment milestone is to install the Pixel worker on a durable virtualization host, connect dedicated physical handsets to individual physical workers, configure MediaMTX and the Vercel frontend variable, then run end-to-end boot, touch, cleanup, reconnect and WHEP playback tests. This repository change does not create or purchase hosting.
 
 
 ## Security review status

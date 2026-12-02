@@ -68,6 +68,7 @@ const ANDROID_VERSION_LABELS: Record<string, string> = {
   '14': 'Android 14',
   '15': 'Android 15',
   '16': 'Android 16',
+  '17': 'Android 17',
 };
 const DEVICE_MODEL_LABELS: Record<string, string> = {
   pixel_6: 'Google Pixel 6',
@@ -78,12 +79,12 @@ const DEVICE_MODEL_LABELS: Record<string, string> = {
   pixel_8_pro: 'Google Pixel 8 Pro',
   pixel_9: 'Google Pixel 9',
   pixel_9_pro: 'Google Pixel 9 Pro',
-  samsung_galaxy_s22: 'Samsung Galaxy S22 · real device required',
-  samsung_galaxy_s23: 'Samsung Galaxy S23 · real device required',
-  samsung_galaxy_s24: 'Samsung Galaxy S24 · real device required',
-  samsung_galaxy_s24_ultra: 'Samsung Galaxy S24 Ultra · real device required',
-  oppo_find_x8_pro: 'OPPO Find X8 Pro · real device required',
-  xiaomi_14_ultra: 'Xiaomi 14 Ultra · real device required',
+  samsung_galaxy_s22: 'Samsung Galaxy S22',
+  samsung_galaxy_s23: 'Samsung Galaxy S23',
+  samsung_galaxy_s24: 'Samsung Galaxy S24',
+  samsung_galaxy_s24_ultra: 'Samsung Galaxy S24 Ultra',
+  oppo_find_x8_pro: 'OPPO Find X8 Pro',
+  xiaomi_14_ultra: 'Xiaomi 14 Ultra',
 };
 
 const GOOGLE_ICON_MARKUP = '<svg class="grix-cloud-google-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.74 7.18l7.73 6c4.51-4.18 7.05-10.33 7.05-17.65z"/><path fill="#34A853" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.75-4.59l-7.98-6.19C.91 16.67 0 20.21 0 24s.91 7.33 2.52 10.78l8.01-6.19z"/><path fill="#FBBC05" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.9 2.3-8.18 2.3-6.26 0-11.57-4.22-13.46-9.91l-8.01 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
@@ -165,14 +166,15 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     '  <div class="grix-cloud-device-list" id="grix-cloud-device-list"><div class="grix-cloud-empty">No cloud devices yet. Create your first device to get started.</div></div>',
     '  <div class="grix-cloud-request-box"><div class="grix-cloud-request-copy"><span class="grix-cloud-section-kicker">GET STARTED</span><h3>Create an Android device</h3><p>Choose a name, device profile and Android target. Your request will appear in the queue below.</p><div class="grix-cloud-request-note"><span>720p display included</span><span>Private to your account</span></div></div>',
     '    <form id="grix-cloud-request-form" class="grix-cloud-request-form">',
+    '      <div class="grix-device-picker" id="grix-cloud-device-picker" aria-label="Choose a supported device"><div class="grix-device-picker-empty">Loading compatible devices…</div></div>',
+    '      <label>Operating system<select id="grix-cloud-android-version" required><option value="">Loading Android systems…</option></select></label>',
     '      <label>Device name<input id="grix-cloud-device-name" type="text" required minlength="2" maxlength="40" placeholder="My Android"></label>',
-    '      <label>Device profile<select id="grix-cloud-profile"><option value="compact">Lightweight</option><option value="standard" selected>Balanced</option></select></label>',
-    '      <label>Android version<select id="grix-cloud-android-version" required><option value="">Checking worker options…</option></select></label>',
-    '      <label>Device model<select id="grix-cloud-device-model" required><option value="">Checking worker options…</option></select></label>',
+    '      <label>Performance profile<select id="grix-cloud-profile"><option value="compact">Lightweight</option><option value="standard" selected>Balanced</option></select></label>',
+    '      <label class="grix-cloud-hidden-target">Device model<select id="grix-cloud-device-model" required><option value="">Checking worker options…</option></select></label>',
     '      <button class="grix-cloud-primary" id="grix-cloud-request-submit" type="submit" disabled>Request device</button>',
-    '      <p class="grix-cloud-target-status" id="grix-cloud-target-status" role="status">Checking connected Android workers…</p>',
-    '      <p class="grix-cloud-ios-note"><strong>iOS simulator plans:</strong> iPhone 11, 12, 13, 14 and 15. These will become selectable when a dedicated macOS iOS worker is connected.</p>',
-    '    <p class="grix-cloud-ios-note"><strong>OEM Android devices:</strong> Samsung, OPPO and Xiaomi targets require a connected physical phone running its matching OEM firmware and Android build. Generic emulator screen profiles are not treated as those devices.</p>',
+    '      <p class="grix-cloud-target-status" id="grix-cloud-target-status" role="status">Checking available devices and systems…</p>',
+    
+    
     '    </form>',
     '  </div>',
     '  <div class="grix-cloud-section-heading"><div><span class="grix-cloud-section-kicker">ACTIVITY</span><h3>Provisioning activity</h3><p>Track device requests and their current status.</p></div></div>',
@@ -1007,46 +1009,107 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     requestList.replaceChildren(fragment);
   }
 
+  function renderDevicePicker(): void {
+    const picker = get<HTMLElement>('#grix-cloud-device-picker');
+    if (!picker) return;
+    const versionSelect = get<HTMLSelectElement>('#grix-cloud-android-version');
+    const modelSelect = get<HTMLSelectElement>('#grix-cloud-device-model');
+    picker.replaceChildren();
+
+    const heading = document.createElement('div');
+    heading.className = 'grix-device-picker-heading';
+    const title = document.createElement('strong');
+    title.textContent = 'Choose your device';
+    const helper = document.createElement('span');
+    helper.textContent = 'Each model has its own frame and screen preview.';
+    heading.append(title, helper);
+
+    const grid = document.createElement('div');
+    grid.className = 'grix-device-picker-grid';
+    const models = Object.keys(DEVICE_MODEL_LABELS).sort((a, b) => {
+      const group = (model: string) => model.startsWith('pixel_') ? 0
+        : model.startsWith('samsung_') ? 1
+        : model.startsWith('oppo_') ? 2 : 3;
+      return group(a) - group(b) || a.localeCompare(b);
+    });
+
+    for (const model of models) {
+      const versions = [...new Set(availableTargets
+        .filter((target) => target.device_model === model)
+        .map((target) => target.android_version))]
+        .sort((a, b) => ['12', '12L', '13', '14', '15', '16', '17'].indexOf(a) - ['12', '12L', '13', '14', '15', '16', '17'].indexOf(b));
+      const available = versions.length > 0;
+      const selected = modelSelect.value === model;
+      const family = model.startsWith('pixel_') ? 'pixel'
+        : model.startsWith('samsung_') ? 'samsung'
+        : model.startsWith('oppo_') ? 'oppo' : 'xiaomi';
+
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'grix-device-choice' + (selected ? ' selected' : '');
+      card.setAttribute('aria-pressed', String(selected));
+
+      const deviceArt = document.createElement('span');
+      deviceArt.className = 'grix-device-choice-art family-' + family;
+      deviceArt.setAttribute('aria-hidden', 'true');
+      deviceArt.innerHTML = [
+        '<span class="grix-device-choice-phone">',
+        '  <span class="grix-device-choice-earpiece"></span>',
+        '  <span class="grix-device-choice-camera"></span>',
+        '  <span class="grix-device-choice-screen">',
+        '    <span class="grix-device-choice-status"><b>9:41</b><i>● ▰</i></span>',
+        '    <span class="grix-device-choice-date">Monday, December 1</span>',
+        '    <span class="grix-device-choice-clock">9:41</span>',
+        '    <span class="grix-device-choice-weather">☀ <b>24°</b><small>Clear skies</small></span>',
+        '    <span class="grix-device-choice-search">⌕ <small>Search</small> <b>●</b></span>',
+        '    <span class="grix-device-choice-icons"><i>✉</i><i>◉</i><i>▦</i><i>♪</i></span>',
+        '    <span class="grix-device-choice-dock"></span>',
+        '  </span>',
+        '</span>'
+      ].join('');
+
+      const details = document.createElement('span');
+      details.className = 'grix-device-choice-details';
+      const name = document.createElement('strong');
+      name.textContent = DEVICE_MODEL_LABELS[model] || model.replace(/_/g, ' ');
+      const meta = document.createElement('small');
+      meta.textContent = family === 'pixel' ? 'Pixel · Android emulator'
+        : family === 'samsung' ? 'Galaxy · physical device'
+        : family === 'oppo' ? 'Find series · physical device'
+        : 'Ultra series · physical device';
+      const systems = document.createElement('small');
+      systems.className = 'grix-device-choice-systems';
+      systems.textContent = versions.length
+        ? versions.map((version) => ANDROID_VERSION_LABELS[version] || ('Android ' + version)).join(' · ')
+        : 'No connected worker';
+      const state = document.createElement('span');
+      state.className = 'grix-device-choice-state' + (available ? ' ready' : ' unavailable');
+      state.textContent = available ? 'Available now' : 'Not connected';
+      details.append(name, meta, systems, state);
+      card.append(deviceArt, details);
+
+      card.addEventListener('click', () => {
+        modelSelect.value = model;
+        const selectedVersion = versionSelect.value;
+        if (versions.length && !versions.includes(selectedVersion)) {
+          versionSelect.value = versions.includes('15') ? '15' : versions[0];
+        }
+        renderDeviceTargetOptions();
+      });
+      grid.append(card);
+    }
+    picker.append(heading, grid);
+  }
+
   function renderDeviceTargetOptions(): void {
     const versionSelect = get<HTMLSelectElement>('#grix-cloud-android-version');
     const modelSelect = get<HTMLSelectElement>('#grix-cloud-device-model');
     const targetStatus = get<HTMLElement>('#grix-cloud-target-status');
-    const previousVersion = versionSelect.value;
-    const order = ['12', '12L', '13', '14', '15', '16'];
-    const versions = [...new Set(availableTargets.map((target) => target.android_version))]
-      .sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    const selectedModel = modelSelect.value || 'pixel_7';
+    const selectedVersion = versionSelect.value || '15';
+    const versions = ['12', '12L', '13', '14', '15', '16', '17'];
+    const models = Object.keys(DEVICE_MODEL_LABELS);
 
-    versionSelect.replaceChildren();
-    if (!versions.length) {
-      const option = document.createElement('option');
-      option.value = '';
-      option.textContent = 'No worker available';
-      versionSelect.append(option);
-      modelSelect.replaceChildren();
-      const modelOption = document.createElement('option');
-      modelOption.value = '';
-      modelOption.textContent = 'No worker available';
-      modelSelect.append(modelOption);
-      versionSelect.disabled = true;
-      modelSelect.disabled = true;
-      targetStatus.textContent = 'No compatible Android worker is online. Pixel emulator targets appear when an Android Emulator worker connects. Samsung, OPPO and Xiaomi targets appear only from a verified real-device worker running the matching model and firmware.';
-      requestSubmit.disabled = true;
-      return;
-    }
-
-    for (const version of versions) {
-      const option = document.createElement('option');
-      option.value = version;
-      option.textContent = ANDROID_VERSION_LABELS[version] || ('Android ' + version);
-      versionSelect.append(option);
-    }
-    versionSelect.value = versions.includes(previousVersion) ? previousVersion : versions[0];
-    versionSelect.disabled = false;
-
-    const previousModel = modelSelect.value;
-    const models = [...new Set(availableTargets
-      .filter((target) => target.android_version === versionSelect.value)
-      .map((target) => target.device_model))].sort();
     modelSelect.replaceChildren();
     for (const model of models) {
       const option = document.createElement('option');
@@ -1054,11 +1117,38 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
       option.textContent = DEVICE_MODEL_LABELS[model] || model.replace(/_/g, ' ');
       modelSelect.append(option);
     }
-    modelSelect.value = models.includes(previousModel) ? previousModel : (models[0] || '');
-    modelSelect.disabled = models.length === 0;
-    targetStatus.textContent = 'Only targets verified by an active worker are selectable. Samsung, OPPO and Xiaomi targets require a real device with its matching OEM firmware and Android build; generic AVD screen profiles are not accepted. iPhone 11–15 simulators require a separate macOS iOS worker.';
-    requestSubmit.disabled = busy || !availableTargets.some((target) =>
+    modelSelect.value = models.includes(selectedModel) ? selectedModel : 'pixel_7';
+
+    versionSelect.replaceChildren();
+    for (const version of versions) {
+      const option = document.createElement('option');
+      option.value = version;
+      const supported = availableTargets.some((target) =>
+        target.android_version === version && target.device_model === modelSelect.value);
+      option.textContent = (ANDROID_VERSION_LABELS[version] || ('Android ' + version))
+        + (supported ? ' · ready' : ' · not connected');
+      option.dataset.available = String(supported);
+      versionSelect.append(option);
+    }
+    versionSelect.value = versions.includes(selectedVersion) ? selectedVersion : '15';
+    versionSelect.disabled = false;
+    modelSelect.disabled = false;
+
+    const isAvailable = availableTargets.some((target) =>
       target.android_version === versionSelect.value && target.device_model === modelSelect.value);
+    requestSubmit.disabled = busy || !isAvailable;
+    targetStatus.classList.toggle('is-unavailable', !isAvailable);
+    targetStatus.classList.toggle('is-available', isAvailable);
+
+    if (isAvailable) {
+      targetStatus.textContent = (DEVICE_MODEL_LABELS[modelSelect.value] || modelSelect.value)
+        + ' with Android ' + versionSelect.value + ' is ready to create.';
+    } else if (!availableTargets.length) {
+      targetStatus.textContent = 'No Android worker is connected right now. You can still choose a device and Android version, but creation stays disabled until a matching worker is online.';
+    } else {
+      targetStatus.textContent = 'This device and Android version are not available on the connected workers. Choose a combination marked ready.';
+    }
+    renderDevicePicker();
   }
 
   async function loadDeviceOptions(): Promise<void> {

@@ -316,26 +316,57 @@ function evaluateExpression(source: string): number {
 
 export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPhoneWorkspace {
   page.innerHTML = [
-    '<div class="grix-vphone-menu-wrap">',
-    '  <button class="grix-vphone-menu-button" id="grix-vphone-menu-button" type="button" aria-label="Open GRIX menu" aria-haspopup="menu" aria-expanded="false"><span></span><span></span><span></span></button>',
-    '  <div class="grix-vphone-menu-panel" id="grix-vphone-menu-panel" role="menu" aria-label="GRIX phone menu" hidden>',
-    '    <button type="button" role="menuitem" id="grix-vphone-manage"><span>▣</span> My phones</button>',
-    '    <button type="button" role="menuitem" id="grix-vphone-create"><span>＋</span> New phone</button>',
-    '    <div class="grix-vphone-menu-divider"></div>',
-    '    <button type="button" role="menuitem" id="grix-vphone-open-settings"><span>⚙</span> Settings</button>',
-    '    <button type="button" role="menuitem" id="grix-vphone-open-android-store"><span>▣</span> Android app store</button>',
-    '  </div>',
-    '</div>',
-    '<div class="grix-vphone-workspace">',
-    '  <section class="grix-vphone-stage">',
-    '    <div class="grix-vphone-stage-header"><div><strong id="grix-vphone-selected-name">GRIX Phone 01</strong><span id="grix-vphone-selected-profile">Standard phone</span></div></div>',
-    '    <div class="grix-vphone-device-area"><div class="grix-vphone-frame" id="grix-vphone-frame"><div class="grix-vphone-speaker"></div><div class="grix-vphone-screen" id="grix-vphone-screen" role="application" aria-label="GRIX virtual phone screen"></div></div></div>',
+    '<div class="grix-device-shell">',
+    '  <header class="grix-device-header">',
+    '    <div class="grix-device-brand"><span class="grix-device-brand-mark">G</span><span><strong>GRIX</strong><small>DEVICE STUDIO</small></span></div>',
+    '    <div class="grix-device-header-actions">',
+    '      <span class="grix-device-runtime-chip"><i></i> LOCAL RUNTIME</span>',
+    '      <button class="grix-device-header-button" id="grix-vphone-manage" type="button">My devices</button>',
+    '      <button class="grix-device-create-button" id="grix-vphone-create" type="button">＋ New device</button>',
+    '      <div class="grix-vphone-menu-wrap">',
+    '        <button class="grix-vphone-menu-button" id="grix-vphone-menu-button" type="button" aria-label="Open GRIX menu" aria-haspopup="menu" aria-expanded="false"><span></span><span></span><span></span></button>',
+    '        <div class="grix-vphone-menu-panel" id="grix-vphone-menu-panel" role="menu" aria-label="GRIX device menu" hidden>',
+    '          <button type="button" role="menuitem" id="grix-vphone-open-settings"><span>⚙</span> Settings</button>',
+    '          <button type="button" role="menuitem" id="grix-vphone-open-android-store"><span>▣</span> Android app store</button>',
+    '        </div>',
+    '      </div>',
+    '    </div>',
+    '  </header>',
+    '  <section class="grix-device-configuration" aria-label="Device configuration">',
+    '    <div class="grix-device-configuration-heading"><div><span class="grix-vphone-eyebrow">CONFIGURATION</span><strong>Device setup</strong></div><span class="grix-device-config-note">Changes apply to this virtual device</span></div>',
+    '    <div class="grix-device-config-fields">',
+    '      <label>Device<select id="grix-vphone-device-select" aria-label="Select virtual device"></select></label>',
+    '      <label>OS<select aria-label="Operating system" disabled><option>GRIX OS 0.1 · Browser runtime</option></select></label>',
+    '      <label>Scale<select id="grix-vphone-scale" aria-label="Preview scale"><option value="auto">Auto</option><option value="75">75%</option><option value="90">90%</option><option value="100">100%</option><option value="110">110%</option></select></label>',
+    '    </div>',
+    '    <div class="grix-device-config-options">',
+    '      <div class="grix-device-config-option"><div><strong>Show device controls</strong><small>Quick actions beside the screen</small></div><div class="grix-device-segmented" role="group" aria-label="Show device controls"><button id="grix-device-controls-show" class="active" type="button" aria-pressed="true">Show</button><button id="grix-device-controls-hide" type="button" aria-pressed="false">Hide</button></div></div>',
+    '      <div class="grix-device-config-option"><div><strong>Show developer tools</strong><small>Runtime and display information</small></div><div class="grix-device-segmented" role="group" aria-label="Show developer tools"><button id="grix-device-devtools-show" type="button" aria-pressed="false">Show</button><button id="grix-device-devtools-hide" class="active" type="button" aria-pressed="true">Hide</button></div></div>',
+    '    </div>',
     '  </section>',
-    '  <button class="grix-vphone-manager-backdrop" id="grix-vphone-manager-backdrop" type="button" aria-label="Close phone list" hidden></button>',
-    '  <aside class="grix-vphone-manager" id="grix-vphone-manager" hidden>',
-    '    <div class="grix-vphone-manager-head"><div><span class="grix-vphone-eyebrow">DEVICES</span><h3>My phones</h3></div><div class="grix-vphone-manager-head-actions"><span id="grix-vphone-count">1 phone</span><button class="grix-vphone-manager-close" id="grix-vphone-manager-close" type="button" aria-label="Close phones">×</button></div></div>',
-    '    <div class="grix-vphone-list" id="grix-vphone-list"></div>',
-    '  </aside>',
+    '  <div class="grix-vphone-workspace">',
+    '    <section class="grix-vphone-stage">',
+    '      <div class="grix-vphone-stage-header"><div><strong id="grix-vphone-selected-name">GRIX Phone 01</strong><span id="grix-vphone-selected-profile">Standard phone</span></div><span class="grix-device-ready-state"><i></i> READY</span></div>',
+    '      <div class="grix-vphone-device-area" id="grix-vphone-device-area">',
+    '        <div class="grix-device-preview-layout">',
+    '          <div class="grix-vphone-frame" id="grix-vphone-frame"><div class="grix-vphone-speaker"></div><div class="grix-vphone-screen" id="grix-vphone-screen" role="application" aria-label="GRIX virtual phone screen"></div></div>',
+    '          <aside class="grix-device-control-rail" id="grix-device-control-rail" aria-label="Virtual device controls">',
+    '            <button type="button" id="grix-device-home" title="Home" aria-label="Home"><span>⌂</span></button>',
+    '            <button type="button" id="grix-device-quick" title="Quick settings" aria-label="Quick settings"><span>☷</span></button>',
+    '            <button type="button" id="grix-device-rotate" title="Rotate display" aria-label="Rotate display"><span>↻</span></button>',
+    '            <button type="button" id="grix-device-settings" title="Open settings" aria-label="Open settings"><span>⚙</span></button>',
+    '          </aside>',
+    '        </div>',
+    '      </div>',
+    '      <section class="grix-device-devtools" id="grix-vphone-devtools" hidden aria-label="Developer tools"><div class="grix-device-devtools-heading"><strong>Developer tools</strong><span>LOCAL RUNTIME</span></div><div class="grix-device-devtools-grid" id="grix-vphone-devtools-grid"></div></section>',
+    '    </section>',
+    '    <button class="grix-vphone-manager-backdrop" id="grix-vphone-manager-backdrop" type="button" aria-label="Close device list" hidden></button>',
+    '    <aside class="grix-vphone-manager" id="grix-vphone-manager" hidden>',
+    '      <div class="grix-vphone-manager-head"><div><span class="grix-vphone-eyebrow">DEVICES</span><h3>My devices</h3></div><div class="grix-vphone-manager-head-actions"><span id="grix-vphone-count">1 device</span><button class="grix-vphone-manager-close" id="grix-vphone-manager-close" type="button" aria-label="Close devices">×</button></div></div>',
+    '      <div class="grix-vphone-list" id="grix-vphone-list"></div>',
+    '      <div class="grix-vphone-manager-note"><span class="grix-vphone-manager-note-icon">i</span><div><strong>About this device</strong><p>GRIX runs a browser-based virtual phone. This is separate from a full Android emulator or physical phone.</p></div></div>',
+    '    </aside>',
+    '  </div>',
     '</div>',
   ].join('');
 
@@ -345,6 +376,16 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
   const selectedName = page.querySelector<HTMLElement>('#grix-vphone-selected-name')!;
   const selectedProfile = page.querySelector<HTMLElement>('#grix-vphone-selected-profile')!;
   const count = page.querySelector<HTMLElement>('#grix-vphone-count')!;
+  const deviceSelect = page.querySelector<HTMLSelectElement>('#grix-vphone-device-select')!;
+  const scaleSelect = page.querySelector<HTMLSelectElement>('#grix-vphone-scale')!;
+  const workspace = page.querySelector<HTMLElement>('.grix-vphone-workspace')!;
+  const controlsRail = page.querySelector<HTMLElement>('#grix-device-control-rail')!;
+  const controlsShow = page.querySelector<HTMLButtonElement>('#grix-device-controls-show')!;
+  const controlsHide = page.querySelector<HTMLButtonElement>('#grix-device-controls-hide')!;
+  const devtoolsPanel = page.querySelector<HTMLElement>('#grix-vphone-devtools')!;
+  const devtoolsGrid = page.querySelector<HTMLElement>('#grix-vphone-devtools-grid')!;
+  const devtoolsShow = page.querySelector<HTMLButtonElement>('#grix-device-devtools-show')!;
+  const devtoolsHide = page.querySelector<HTMLButtonElement>('#grix-device-devtools-hide')!;
   const menuButton = page.querySelector<HTMLButtonElement>('#grix-vphone-menu-button')!;
   const menuPanel = page.querySelector<HTMLElement>('#grix-vphone-menu-panel')!;
   const manager = page.querySelector<HTMLElement>('#grix-vphone-manager')!;
@@ -360,6 +401,9 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
   let quickSettingsOpen = false;
   let calculatorExpression = '';
   let clockTimer = 0;
+  let deviceControlsVisible = true;
+  let developerToolsVisible = false;
+  let deviceScale = 'auto';
 
   const activePhone = (): GrixPhone => {
     let phone = phones.find((item) => item.id === activePhoneId);
@@ -432,7 +476,15 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
 
   function renderPhoneList(): void {
     list.replaceChildren();
-    count.textContent = phones.length + (phones.length === 1 ? ' phone' : ' phones');
+    count.textContent = phones.length + (phones.length === 1 ? ' device' : ' devices');
+    deviceSelect.replaceChildren();
+    for (const phone of phones) {
+      const option = element('option', '', phone.name) as HTMLOptionElement;
+      option.value = phone.id;
+      option.textContent = phone.name + ' · ' + (phone.displayProfile === 'desktop' ? 'Desktop' : phone.displayProfile === 'compact' ? 'Compact' : 'Standard');
+      deviceSelect.append(option);
+    }
+    deviceSelect.value = activePhoneId;
     for (const phone of phones) {
       const row = element('div', 'grix-vphone-list-row');
       const button = element('button', 'grix-vphone-list-item' + (phone.id === activePhoneId ? ' active' : ''));
@@ -895,10 +947,35 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
     renderPhone();
   }
 
+  function renderDeveloperTools(phone: GrixPhone): void {
+    devtoolsGrid.replaceChildren();
+    const profileName = phone.displayProfile === 'desktop' ? 'Desktop · 16:10'
+      : phone.displayProfile === 'compact' ? 'Compact phone' : 'Standard phone';
+    const foreground = activeApp ? APP_LABELS[activeApp].name : 'Home screen';
+    const rows: Array<[string, string]> = [
+      ['Runtime', 'GRIX browser virtual device'],
+      ['System', 'GRIX OS 0.1'],
+      ['Device', phone.name],
+      ['Profile', profileName],
+      ['Orientation', orientation],
+      ['Foreground', foreground],
+      ['Local record', new Blob([JSON.stringify(phone)]).size.toLocaleString() + ' bytes'],
+    ];
+    for (const [label, value] of rows) {
+      const row = element('div', 'grix-device-devtools-item');
+      row.append(element('span', '', label), element('strong', '', value));
+      devtoolsGrid.append(row);
+    }
+  }
+
   function renderPhone(): void {
     window.clearInterval(clockTimer);
     const phone = activePhone();
     selectedName.textContent = phone.name;
+    deviceSelect.value = phone.id;
+    controlsRail.hidden = !deviceControlsVisible;
+    frame.style.setProperty('--grix-device-scale', deviceScale === 'auto' ? '1' : String(Number(deviceScale) / 100));
+    if (developerToolsVisible) renderDeveloperTools(phone);
     selectedProfile.textContent = phone.displayProfile === 'desktop'
       ? 'Desktop · 16:10'
       : phone.displayProfile === 'compact' ? 'Compact phone' : 'Standard phone';
@@ -999,7 +1076,27 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
     managerOpen = open;
     manager.hidden = !open;
     managerBackdrop.hidden = !open;
+    workspace.classList.toggle('phone-list-open', open);
     if (open) closePhoneMenu();
+  }
+
+  function setDeviceControlsVisible(visible: boolean): void {
+    deviceControlsVisible = visible;
+    controlsRail.hidden = !visible;
+    controlsShow.classList.toggle('active', visible);
+    controlsHide.classList.toggle('active', !visible);
+    controlsShow.setAttribute('aria-pressed', String(visible));
+    controlsHide.setAttribute('aria-pressed', String(!visible));
+  }
+
+  function setDeveloperToolsVisible(visible: boolean): void {
+    developerToolsVisible = visible;
+    devtoolsPanel.hidden = !visible;
+    devtoolsShow.classList.toggle('active', visible);
+    devtoolsHide.classList.toggle('active', !visible);
+    devtoolsShow.setAttribute('aria-pressed', String(visible));
+    devtoolsHide.setAttribute('aria-pressed', String(!visible));
+    if (visible) renderDeveloperTools(activePhone());
   }
 
   menuButton.addEventListener('click', () => setPhoneMenu(!menuOpen));
@@ -1020,6 +1117,38 @@ export function mountGrixVirtualPhoneWorkspace(page: HTMLElement): GrixVirtualPh
   });
   page.querySelector<HTMLButtonElement>('#grix-vphone-manager-close')?.addEventListener('click', () => setPhoneManager(false));
   managerBackdrop.addEventListener('click', () => setPhoneManager(false));
+  deviceSelect.addEventListener('change', () => {
+    const nextPhone = phones.find((item) => item.id === deviceSelect.value);
+    if (!nextPhone) return;
+    activePhoneId = nextPhone.id;
+    activeApp = null;
+    activeSettingsSection = 'home';
+    quickSettingsOpen = false;
+    orientation = nextPhone.displayProfile === 'desktop' ? 'landscape' : 'portrait';
+    persistViewState();
+    render();
+  });
+  scaleSelect.addEventListener('change', () => {
+    deviceScale = scaleSelect.value === 'auto' ? 'auto' : scaleSelect.value;
+    frame.style.setProperty('--grix-device-scale', deviceScale === 'auto' ? '1' : String(Number(deviceScale) / 100));
+  });
+  controlsShow.addEventListener('click', () => setDeviceControlsVisible(true));
+  controlsHide.addEventListener('click', () => setDeviceControlsVisible(false));
+  devtoolsShow.addEventListener('click', () => setDeveloperToolsVisible(true));
+  devtoolsHide.addEventListener('click', () => setDeveloperToolsVisible(false));
+  page.querySelector<HTMLButtonElement>('#grix-device-home')?.addEventListener('click', goHome);
+  page.querySelector<HTMLButtonElement>('#grix-device-quick')?.addEventListener('click', () => {
+    quickSettingsOpen = !quickSettingsOpen;
+    renderPhone();
+  });
+  page.querySelector<HTMLButtonElement>('#grix-device-rotate')?.addEventListener('click', () => {
+    const phone = activePhone();
+    if (phone.displayProfile === 'desktop') return;
+    orientation = orientation === 'portrait' ? 'landscape' : 'portrait';
+    persistViewState();
+    renderPhone();
+  });
+  page.querySelector<HTMLButtonElement>('#grix-device-settings')?.addEventListener('click', () => openApp('settings'));
   page.addEventListener('click', (event) => {
     const target = event.target;
     if (!(target instanceof Node)) return;

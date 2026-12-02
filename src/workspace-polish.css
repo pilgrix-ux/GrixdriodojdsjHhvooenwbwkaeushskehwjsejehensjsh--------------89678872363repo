@@ -728,3 +728,185 @@ body { background: #f7f8fc; color: var(--grix-ink); }
   .grix-appetize-offline-state { padding: 1.4rem .85rem; }
   .grix-vphone-intro-actions { flex-wrap: wrap; }
 }
+
+
+
+/* Device selection is the first, full-width step in GRIX Device Studio. */
+.grix-appetize-device-selection {
+  min-width:0;
+  margin:0 0 18px;
+  padding:clamp(14px,2vw,22px);
+  border:1px solid #e2e6ed;
+  border-radius:16px;
+  background:#fff;
+  box-shadow:0 2px 10px rgba(20,31,51,.035);
+}
+.grix-appetize-device-selection .grix-workspace-request-section { margin:0; }
+.grix-appetize-device-selection .grix-cloud-request-box {
+  grid-template-columns:minmax(220px,.58fr) minmax(0,1.42fr);
+  align-items:start;
+  gap:clamp(14px,2vw,24px);
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+}
+.grix-appetize-device-selection .grix-cloud-request-copy {
+  min-width:0;
+  padding:8px 4px 8px 0;
+}
+.grix-appetize-device-selection .grix-cloud-request-copy h3 {
+  color:#1e293b;
+  font-size:clamp(1.05rem,1.5vw,1.35rem);
+  letter-spacing:-.025em;
+}
+.grix-appetize-device-selection .grix-cloud-request-copy p {
+  color:#718096;
+  font-size:.78rem;
+  line-height:1.55;
+}
+.grix-appetize-device-selection .grix-cloud-request-note {
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  margin-top:14px;
+}
+.grix-appetize-device-selection .grix-cloud-request-note span {
+  padding:5px 8px;
+  border:1px solid #e8ebf2;
+  border-radius:999px;
+  color:#657187;
+  background:#f8f9fc;
+  font-size:.62rem;
+}
+.grix-appetize-device-selection .grix-cloud-request-form {
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  align-items:end;
+  gap:.75rem;
+}
+.grix-appetize-device-selection .grix-device-picker {
+  grid-column:1 / -1;
+  width:100%;
+  padding:0;
+  border:0;
+  background:transparent;
+}
+.grix-appetize-device-selection .grix-device-picker-heading {
+  padding-bottom:2px;
+}
+.grix-appetize-device-selection .grix-device-picker-grid {
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:.7rem;
+}
+.grix-appetize-device-selection .grix-device-choice {
+  grid-template-columns:78px minmax(0,1fr);
+  grid-template-rows:minmax(155px,auto);
+  min-height:170px;
+  padding:.55rem;
+}
+.grix-appetize-device-selection .grix-device-choice-art {
+  width:76px;
+  height:150px;
+}
+.grix-appetize-device-selection .grix-device-choice-details strong { font-size:.7rem; }
+.grix-appetize-device-selection .grix-device-choice-details small { font-size:.57rem; }
+.grix-appetize-device-selection .grix-cloud-request-form label {
+  color:#66738a;
+}
+.grix-appetize-device-selection .grix-cloud-request-form input,
+.grix-appetize-device-selection .grix-cloud-request-form select {
+  border-color:#dce2eb;
+  background:#fff;
+  color:#263249;
+}
+.grix-appetize-device-selection .grix-cloud-request-form .grix-cloud-primary {
+  min-height:43px;
+  border-radius:9px;
+}
+.grix-appetize-device-selection .grix-cloud-target-status {
+  grid-column:1 / -1;
+  margin:0;
+  padding:9px 11px;
+  border-radius:9px;
+  background:#f8f9fc;
+}
+.grix-appetize-device-selection .grix-cloud-target-status.is-unavailable {
+  color:#916b32;
+  background:#fcf8ef;
+}
+.grix-appetize-device-selection .grix-cloud-target-status.is-available {
+  color:#1a7656;
+  background:#eef9f3;
+}
+
+/* Keep the genuine stream and provisioned-device list under the chooser. */
+.grix-appetize-layout {
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto auto;
+  gap:16px;
+  align-items:stretch;
+}
+.grix-appetize-stage {
+  grid-column:1;
+  grid-row:1;
+  min-height:470px;
+}
+.grix-appetize-activity {
+  grid-column:1;
+  grid-row:2;
+}
+.grix-appetize-inspector { display:none !important; }
+.grix-appetize-preview-empty { min-height:300px; }
+.grix-appetize-layout .grix-appetize-stage-header { min-height:42px; }
+.grix-appetize-layout .grix-cloud-device-list {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));
+}
+@media (max-width:960px) {
+  .grix-appetize-device-selection .grix-cloud-request-box {
+    grid-template-columns:minmax(0,1fr);
+  }
+  .grix-appetize-device-selection .grix-cloud-request-copy {
+    padding:0 0 6px;
+  }
+  .grix-appetize-stage { min-height:440px; }
+}
+@media (max-width:680px) {
+  .grix-appetize-device-selection { padding:12px; }
+  .grix-appetize-device-selection .grix-cloud-request-form {
+    grid-template-columns:minmax(0,1fr);
+  }
+  .grix-appetize-device-selection .grix-device-picker-grid {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:.5rem;
+  }
+  .grix-appetize-device-selection .grix-device-choice {
+    grid-template-columns:60px minmax(0,1fr);
+    grid-template-rows:minmax(145px,auto);
+    gap:.4rem;
+    min-height:154px;
+    padding:.4rem;
+  }
+  .grix-appetize-device-selection .grix-device-choice-art {
+    width:58px;
+    height:132px;
+  }
+  .grix-appetize-device-selection .grix-device-choice-phone {
+    transform:scale(.88) perspective(500px) rotateY(-5deg);
+  }
+  .grix-appetize-device-selection .grix-device-choice-details strong { font-size:.63rem; }
+  .grix-appetize-device-selection .grix-device-choice-details small { font-size:.52rem; }
+  .grix-appetize-stage { min-height:360px; }
+  .grix-appetize-preview-empty { min-height:260px; }
+}
+@media (max-width:360px) {
+  .grix-appetize-device-selection .grix-device-picker-grid { grid-template-columns:1fr; }
+  .grix-appetize-device-selection .grix-device-choice {
+    grid-template-columns:75px minmax(0,1fr);
+    min-height:148px;
+  }
+  .grix-appetize-device-selection .grix-device-choice-art { width:74px; }
+  .grix-appetize-device-selection .grix-device-choice-phone {
+    transform:perspective(500px) rotateY(-5deg);
+  }
+}

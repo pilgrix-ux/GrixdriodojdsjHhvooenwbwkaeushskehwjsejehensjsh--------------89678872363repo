@@ -112,9 +112,9 @@ export function parseSystemImagePackage(raw) {
 }
 
 export function androidVersionForApiLevel(apiLevel) {
-  const versions = new Map([[31, '12'], [32, '12L'], [33, '13'], [34, '14'], [35, '15'], [36, '16']]);
+  const versions = new Map([[31, '12'], [32, '12L'], [33, '13'], [34, '14'], [35, '15'], [36, '16'], [37, '17']]);
   const version = versions.get(Number(apiLevel));
-  if (!version) throw new Error('Android API level ' + apiLevel + ' is not in the supported GRIXDroid range (31–36).');
+  if (!version) throw new Error('Android API level ' + apiLevel + ' is not in the supported GRIXDroid range (31–37).');
   return version;
 }
 

@@ -8,6 +8,7 @@ import { UUID_RE } from './instabox-customer.mjs';
  *   2. the route and method must be in a fixed allowlist; bodies are rebuilt from whitelisted fields only;
  *   3. the request is forwarded to the Railway provider API with the server-only service token and the validated
  *      user id in x-grix-owner-id. The browser cannot choose a provider, an upstream URL or the owner.
+ * Access is limited to the single account in GRIXDROID_INSTABOX_ALLOWED_USER_ID (InstaBox Free plan: private use only).
  * Nothing here logs tokens, URLs, stream links or upstream bodies.
  */
 
@@ -73,8 +74,12 @@ export function readProxyConfig(env = process.env) {
   const publishableKey = String(env.SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY || DEFAULT_SUPABASE_PUBLISHABLE_KEY).trim();
   const providerOrigin = httpsOrigin(env.GRIXDROID_PROVIDER_API_URL, { allowLocalHttp: true });
   const serviceToken = String(env.GRIXDROID_PROVIDER_SERVICE_TOKEN || '');
-  const configured = Boolean(supabaseUrl && publishableKey && providerOrigin && serviceToken.length >= 32);
-  return { configured, supabaseUrl, publishableKey, providerOrigin, serviceToken };
+  // The Free InstaBox plan is for private testing by one trusted account. Without a valid allowlisted
+  // user id the proxy is not configured at all: it never falls back to "every signed-in user".
+  const allowedValue = String(env.GRIXDROID_INSTABOX_ALLOWED_USER_ID || '').trim();
+  const allowedUserId = UUID_RE.test(allowedValue) ? allowedValue.toLowerCase() : null;
+  const configured = Boolean(allowedUserId && supabaseUrl && publishableKey && providerOrigin && serviceToken.length >= 32);
+  return { configured, supabaseUrl, publishableKey, providerOrigin, serviceToken, allowedUserId };
 }
 
 async function readBody(req) {
@@ -136,6 +141,10 @@ export function createInstaBoxProxy({ env = process.env, fetchImpl = globalThis.
     // The owner id comes only from this validated Supabase response.
     if (!user || typeof user.id !== 'string' || !UUID_RE.test(user.id)) throw new ProxyError(401, 'session_invalid', 'Your session expired. Sign in again.');
     if (user.is_anonymous === true) throw new ProxyError(403, 'account_required', 'A full account is required.');
+    // Only the allowlisted account may use InstaBox; the comparison uses the id Supabase returned, never request data.
+    if (user.id.toLowerCase() !== config.allowedUserId) {
+      throw new ProxyError(403, 'account_not_allowed', 'InstaBox Android is not available for this account.');
+    }
     return user.id.toLowerCase();
   }
 

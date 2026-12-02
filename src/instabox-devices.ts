@@ -288,10 +288,12 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
       for (const device of devices) if (device.state === 'provisioning' && !verifying.has(device.id)) void autoVerify(device.id, false);
     } catch (error) {
       if (run !== generation) return;
-      if (error instanceof InstaBoxApiError && error.code === 'not_configured') {
+      if (error instanceof InstaBoxApiError && (error.code === 'not_configured' || error.code === 'account_not_allowed')) {
+        // Private feature: accounts that are not allowlisted (or deployments without it) see no InstaBox section at all.
         loaded = false;
         list.replaceChildren();
-        setStatus('Android 14 cloud phones are not set up on this deployment yet.', 'info');
+        setStatus('');
+        root.hidden = true;
         createButton.disabled = true;
         return;
       }

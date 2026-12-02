@@ -83,7 +83,7 @@ async function startStack(t, { nodes = [], usage = freeUsage, env: envOverride =
   };
   const proxyLogger = { error: (...args) => logs.push(args.join(' ')) };
   const handler = createInstaBoxProxy({
-    env: { SUPABASE_URL: SUPABASE, SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY, GRIXDROID_PROVIDER_API_URL: providerOrigin, GRIXDROID_PROVIDER_SERVICE_TOKEN: SERVICE_TOKEN, ...envOverride },
+    env: { SUPABASE_URL: SUPABASE, SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY, GRIXDROID_PROVIDER_API_URL: providerOrigin, GRIXDROID_PROVIDER_SERVICE_TOKEN: SERVICE_TOKEN, GRIXDROID_INSTABOX_ALLOWED_USER_ID: USER_A, ...envOverride },
     fetchImpl: routedFetch, logger: proxyLogger,
   });
   const proxyServer = createServer(handler);
@@ -95,7 +95,14 @@ async function startStack(t, { nodes = [], usage = freeUsage, env: envOverride =
     headers: { ...(token ? { authorization: 'Bearer ' + token } : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...headers },
     body: body !== undefined ? (typeof body === 'string' ? body : JSON.stringify(body)) : undefined,
   });
-  return { call, base, registry, instaCalls, logs, supabaseCalls, providerCalls, providerOrigin };
+  // Provider-level view as another owner: the proxy only lets the allowlisted user through, so tenant isolation
+  // inside the provider service is exercised directly with the trusted service token and owner header.
+  const asProvider = (ownerId, path, { method = 'GET', body } = {}) => fetch(providerOrigin + '/v1/customer/instabox' + path, {
+    method,
+    headers: { authorization: 'Bearer ' + SERVICE_TOKEN, 'x-grix-owner-id': ownerId, 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { call, base, registry, instaCalls, logs, supabaseCalls, providerCalls, providerOrigin, asProvider };
 }
 
 const everyAction = [
@@ -194,7 +201,7 @@ test('a user lists only their own devices, without owner ids or raw provider tex
   assert.deepEqual(body.devices[0].failedChecks, ['bootCompleted']);
   assert.equal(body.devices[0].platform.architecture, 'x86_64');
   assert.equal(body.devices[0].platform.googlePlayServices, false);
-  const other = JSON.parse(await (await stack.call('/devices', { token: 'token-b' })).text());
+  const other = JSON.parse(await (await stack.asProvider(USER_B, '/devices')).text());
   assert.deepEqual(other.devices.map((d) => d.id), [MACHINE_B]);
 });
 
@@ -316,7 +323,7 @@ test('stream links go only to the owner of a verified phone and never reach the 
   const revoke = await stack.call('/devices/' + MACHINE_A + '/stream', { method: 'DELETE' });
   assert.equal(revoke.status, 200);
   // Another user cannot mint a link for it.
-  assert.equal((await stack.call('/devices/' + MACHINE_A + '/stream', { method: 'POST', token: 'token-b', body: {} })).status, 404);
+  assert.equal((await stack.asProvider(USER_B, '/devices/' + MACHINE_A + '/stream', { method: 'POST', body: {} })).status, 404);
 });
 
 test('secrets never appear in browser responses, error bodies or logs', async (t) => {
@@ -350,4 +357,65 @@ test('sanitizeDevice exposes only customer-safe fields', () => {
   assert.deepEqual(Object.keys(view).sort(), ['actions', 'failedChecks', 'id', 'lastSeenAt', 'name', 'platform', 'sessionExpiresAt', 'state', 'verified', 'verifiedAt']);
   assert.deepEqual(view.actions, ['resume', 'stop', 'reconcile']);
   assert.equal(JSON.stringify(view).includes(USER_A), false);
+});
+
+// ---------------------------------------------------------------- single-account allowlist (Free InstaBox is private testing only)
+
+test('only the allowlisted account may use the proxy, compared case-insensitively', async (t) => {
+  const lower = await startStack(t, { nodes: [node(MACHINE_A, USER_A)], env: { GRIXDROID_INSTABOX_ALLOWED_USER_ID: USER_A.toUpperCase() } });
+  assert.equal((await lower.call('/devices')).status, 200);
+  const padded = await startStack(t, { nodes: [node(MACHINE_A, USER_A)], env: { GRIXDROID_INSTABOX_ALLOWED_USER_ID: '  ' + USER_A + '  ' } });
+  assert.equal((await padded.call('/usage')).status, 200);
+});
+
+test('every other signed-in user is refused with account_not_allowed before the provider is called', async (t) => {
+  const stack = await startStack(t, { nodes: [node(MACHINE_A, USER_A), node(MACHINE_B, USER_B)] });
+  const attempts = [
+    ['GET', '/usage'], ['GET', '/devices'], ['POST', '/devices'],
+    ...['start', 'pause', 'resume', 'stop', 'reconcile', 'verify', 'stream'].map((action) => ['POST', '/devices/' + MACHINE_B + '/' + action]),
+    ['DELETE', '/devices/' + MACHINE_B + '/stream'],
+  ];
+  for (const [method, path] of attempts) {
+    const response = await stack.call(path, { method, token: 'token-b', body: method === 'POST' ? {} : undefined });
+    assert.equal(response.status, 403, method + ' ' + path);
+    const body = await response.json();
+    assert.equal(body.code, 'account_not_allowed');
+    assert.match(response.headers.get('cache-control'), /no-store/);
+  }
+  assert.equal(stack.providerCalls.length, 0, 'the provider service was never contacted');
+  assert.deepEqual(stack.instaCalls, []);
+  assert.equal(stack.supabaseCalls.length, attempts.length, 'the token is still validated with Supabase first');
+  // Nothing in the request can name the allowed account.
+  const spoof = await stack.call('/devices', { token: 'token-b', headers: { 'x-grix-owner-id': USER_A, 'x-grix-allowed-user-id': USER_A } });
+  assert.equal(spoof.status, 403);
+  const bodySpoof = await stack.call('/devices', { method: 'POST', token: 'token-b', body: { ownerId: USER_A, allowedUserId: USER_A } });
+  assert.equal(bodySpoof.status, 403);
+  assert.equal(stack.providerCalls.length, 0);
+  // An invalid token is still a 401, not a 403.
+  assert.equal((await stack.call('/devices', { token: 'nope' })).status, 401);
+});
+
+test('a missing or malformed allowlist variable fails closed with 503 not_configured', async (t) => {
+  const bad = [undefined, '', '   ', 'not-a-uuid', USER_A + 'x', USER_A.slice(1), '*', 'all', USER_A + ',' + USER_B, '00000000-0000-0000-0000-00000000000g'];
+  for (const value of bad) {
+    const stack = await startStack(t, { nodes: [node(MACHINE_A, USER_A)], env: { GRIXDROID_INSTABOX_ALLOWED_USER_ID: value } });
+    for (const token of ['token-a', 'token-b', null]) {
+      const response = await stack.call('/devices', { token });
+      assert.equal(response.status, 503, JSON.stringify(value) + ' as ' + token);
+      assert.equal((await response.json()).code, 'not_configured');
+    }
+    assert.equal(stack.supabaseCalls.length, 0, 'no Supabase call when unconfigured');
+    assert.equal(stack.providerCalls.length, 0);
+  }
+});
+
+test('the allowlist is a server-only setting and never a browser variable', async () => {
+  const { readFile, readdir } = await import('node:fs/promises');
+  for (const name of await readdir(new URL('../src/', import.meta.url))) {
+    if (!/\.(ts|css)$/.test(name)) continue;
+    assert.equal(/ALLOWED_USER_ID/.test(await readFile(new URL('../src/' + name, import.meta.url), 'utf8')), false, name);
+  }
+  const example = await readFile(new URL('../.env.example', import.meta.url), 'utf8');
+  assert.equal(/VITE_GRIXDROID_INSTABOX/.test(example), false);
+  assert.match(example, /GRIXDROID_INSTABOX_ALLOWED_USER_ID/);
 });

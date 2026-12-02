@@ -4,6 +4,9 @@ First real provider behind the GRIXDroid provider service. Written against the c
 (`instabox.sh/docs/use-cases/android`, `/access/desktop`, `/concepts`, `/account/limits`) and the live OpenAPI at
 `https://api.instabox.sh/v1/openapi.json`, checked 2026-12-02.
 
+> **Private use only.** InstaBox's terms (2026-12-02) prohibit making the service available to third parties without express permission. The customer
+> proxy only admits the single account in `GRIXDROID_INSTABOX_ALLOWED_USER_ID`; see [INSTABOX_CUSTOMER_PROXY.md](INSTABOX_CUSTOMER_PROXY.md).
+
 ## What the device is, and is not
 
 - Android 14 running as a container inside its own Firecracker microVM. adb and the desktop are included, `/data` persists.

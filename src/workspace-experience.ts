@@ -38,14 +38,14 @@ export function mountWorkspaceExperience(): void {
   const requestBox = dashboard.querySelector<HTMLElement>('.grix-cloud-request-box');
   const requestForm = requestBox?.querySelector<HTMLFormElement>('#grix-cloud-request-form');
   const requestList = dashboard.querySelector<HTMLElement>('#grix-cloud-request-list');
-  const viewer = dashboard.querySelector<HTMLElement>('#grix-cloud-viewer');
+  const viewer = dashboard.querySelector<HTMLElement>('#grix-cloud-viewer')!;
 
-  const modelSelect = requestBox?.querySelector<HTMLSelectElement>('#grix-cloud-device-model');
-  const versionSelect = requestBox?.querySelector<HTMLSelectElement>('#grix-cloud-android-version');
-  const nameInput = requestBox?.querySelector<HTMLInputElement>('#grix-cloud-device-name');
-  const profileSelect = requestBox?.querySelector<HTMLSelectElement>('#grix-cloud-profile');
-  const submitButton = requestBox?.querySelector<HTMLButtonElement>('#grix-cloud-request-submit');
-  const targetStatus = requestBox?.querySelector<HTMLElement>('#grix-cloud-target-status');
+  const modelSelect = requestBox?.querySelector<HTMLSelectElement>('#grix-cloud-device-model')!;
+  const versionSelect = requestBox?.querySelector<HTMLSelectElement>('#grix-cloud-android-version')!;
+  const nameInput = requestBox?.querySelector<HTMLInputElement>('#grix-cloud-device-name')!;
+  const profileSelect = requestBox?.querySelector<HTMLSelectElement>('#grix-cloud-profile')!;
+  const submitButton = requestBox?.querySelector<HTMLButtonElement>('#grix-cloud-request-submit')!;
+  const targetStatus = requestBox?.querySelector<HTMLElement>('#grix-cloud-target-status')!;
 
   if (
     !originalToolbar || !account || !signOut || !refresh || !deviceList || !requestBox ||
@@ -98,15 +98,15 @@ export function mountWorkspaceExperience(): void {
   const savedDevices = shell.querySelector<HTMLElement>('#grix-studio-saved-devices');
   const requestActivity = shell.querySelector<HTMLElement>('#grix-studio-request-activity');
   const internals = shell.querySelector<HTMLElement>('.grix-studio-internals');
-  const modelCopy = shell.querySelector<HTMLSelectElement>('#grix-studio-model');
-  const versionCopy = shell.querySelector<HTMLSelectElement>('#grix-studio-android');
-  const createButton = shell.querySelector<HTMLButtonElement>('#grix-studio-create');
-  const visibleTargetStatus = shell.querySelector<HTMLElement>('#grix-studio-target-status');
-  const emptyScreen = shell.querySelector<HTMLElement>('.grix-studio-empty-screen');
-  const liveToolbar = shell.querySelector<HTMLElement>('.grix-studio-live-toolbar');
-  const deviceControlsBar = shell.querySelector<HTMLElement>('.grix-studio-device-controls');
-  const devtoolsBar = shell.querySelector<HTMLElement>('.grix-studio-devtools-toggle');
-  const viewerHost = shell.querySelector<HTMLElement>('.grix-studio-viewer-host');
+  const modelCopy = shell.querySelector<HTMLSelectElement>('#grix-studio-model')!;
+  const versionCopy = shell.querySelector<HTMLSelectElement>('#grix-studio-android')!;
+  const createButton = shell.querySelector<HTMLButtonElement>('#grix-studio-create')!;
+  const visibleTargetStatus = shell.querySelector<HTMLElement>('#grix-studio-target-status')!;
+  const emptyScreen = shell.querySelector<HTMLElement>('.grix-studio-empty-screen')!;
+  const liveToolbar = shell.querySelector<HTMLElement>('.grix-studio-live-toolbar')!;
+  const deviceControlsBar = shell.querySelector<HTMLElement>('.grix-studio-device-controls')!;
+  const devtoolsBar = shell.querySelector<HTMLElement>('.grix-studio-devtools-toggle')!;
+  const viewerHost = shell.querySelector<HTMLElement>('.grix-studio-viewer-host')!;
 
   if (
     !accountSlot || !accountActions || !savedDevices || !requestActivity || !internals ||

@@ -32,6 +32,7 @@ export class ProviderRegistry {
       p_node_state: input.state || 'unknown',
       p_capabilities: input.capabilities || {},
       p_resource_snapshot: input.resourceSnapshot || {},
+      p_session_expires_at: input.sessionExpiresAt || null,
     });
   }
 

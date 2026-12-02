@@ -1,25 +1,32 @@
 import { chooseProvider, makeSessionRequest, reserveQuota } from './provider-scheduler.mjs';
 
 const STATE_BY_ACTION = Object.freeze({
-  start: 'starting',
+  // provider_nodes.node_state has no 'starting' value, and a resumed machine must pass readiness again anyway.
+  start: 'provisioning',
   pause: 'paused',
-  resume: 'starting',
+  resume: 'provisioning',
   stop: 'stopped',
 });
 
 const READY_CHECKS = Object.freeze(['bootCompleted', 'adbHealthy', 'storageMounted', 'streamingHealthy']);
 
 export class DistributedProviderPool {
-  constructor({ adapters, registry, providerSnapshots }) {
+  /** readinessChecks: { [providerId]: async (adapter, externalId, options) => { ready, failed, checks, handshake } } */
+  constructor({ adapters, registry, providerSnapshots, readinessChecks = {} }) {
     this.adapters = new Map(adapters.map((adapter) => [adapter.id, adapter]));
     this.registry = registry;
     this.providerSnapshots = providerSnapshots;
+    this.readinessChecks = readinessChecks;
+  }
+
+  async findNode(providerId, externalId) {
+    return (await this.registry.listProviders()).find((node) => node.provider_id === providerId && node.external_id === externalId) || null;
   }
 
   async provision(input = {}) {
     const request = makeSessionRequest(input);
     const snapshots = await this.providerSnapshots();
-    const eligible = snapshots.filter((snapshot) => this.adapters.has(snapshot.id));
+    const eligible = snapshots.filter((snapshot) => this.adapters.has(snapshot.id) && (!input.providerId || snapshot.id === input.providerId));
     const choice = chooseProvider(eligible, request);
     if (!choice.provider) {
       const error = new Error('No provider can satisfy this Android session within current health, persistence, runtime and quota limits.');
@@ -152,6 +159,54 @@ export class DistributedProviderPool {
     });
   }
 
+  /**
+   * Run the provider's automatic readiness checks and, only if every one passes, mark the node ready.
+   * A failed check leaves nothing ready: the machine is stopped and the node recorded as unhealthy
+   * (files are kept), unless failOpen is true, which keeps it provisioning so the caller can retry.
+   */
+  async verify(providerId, externalId, { failOpen = false, ...options } = {}) {
+    const check = this.readinessChecks[providerId];
+    if (!check) throw new Error(providerId + ' has no automatic readiness check.');
+    const adapter = this.adapters.get(providerId);
+    const node = await this.findNode(providerId, externalId);
+    if (!node) throw new Error('Provider node is not registered.');
+    if (node.node_state === 'unhealthy' || node.node_state === 'disabled') throw new Error('Node is ' + node.node_state + '; resume or re-provision it first.');
+    const outcome = await check(adapter, externalId, options);
+    if (outcome.ready) {
+      const registryNode = await this.markReady(providerId, externalId, outcome.handshake);
+      return { ready: true, checks: outcome.checks, registryNode };
+    }
+    const reason = 'Readiness failed: ' + outcome.failed.map((name) => name + (outcome.checks[name]?.reason ? ' (' + outcome.checks[name].reason + ')' : '')).join(', ');
+    if (failOpen) return { ready: false, failed: outcome.failed, checks: outcome.checks, reason, registryNode: node };
+    const registryNode = await this.markUnhealthy(providerId, externalId, reason);
+    return { ready: false, failed: outcome.failed, checks: outcome.checks, reason, registryNode };
+  }
+
+  /**
+   * Sync a node's registry state with what the provider reports (idle pause, max-run stop, errors).
+   * A running machine is never promoted to ready here; only verify() can do that.
+   */
+  async reconcile(providerId, externalId) {
+    const adapter = this.adapters.get(providerId);
+    if (!adapter || typeof adapter.getMachine !== 'function' || typeof adapter.constructor.nodeStateFor !== 'function') {
+      throw new Error(providerId + ' does not support state reconciliation.');
+    }
+    const node = await this.findNode(providerId, externalId);
+    if (!node) throw new Error('Provider node is not registered.');
+    const machine = await adapter.getMachine(externalId);
+    const mapped = adapter.constructor.nodeStateFor(machine.state);
+    const keepReady = machine.state === 'running' && (node.node_state === 'ready' || node.node_state === 'busy');
+    const state = keepReady ? node.node_state : mapped;
+    if (state === node.node_state) return { changed: false, state, machineState: machine.state, registryNode: node };
+    const registryNode = await this.registry.upsertProviderNode({
+      providerId, externalId, label: node.label, state,
+      sessionExpiresAt: state === 'paused' || state === 'stopped' || state === 'unhealthy' || state === 'disabled' ? null : node.session_expires_at,
+      capabilities: node.capabilities,
+      resourceSnapshot: { ...node.resource_snapshot, providerState: machine.state, reconciledAt: new Date().toISOString() },
+    });
+    return { changed: true, state, machineState: machine.state, registryNode };
+  }
+
   async markUnhealthy(providerId, externalId, reason) {
     const current = (await this.registry.listProviders()).find(
       (node) => node.provider_id === providerId && node.external_id === externalId,
@@ -193,7 +248,9 @@ export class DistributedProviderPool {
       await this.registry.upsertProviderNode({
         providerId, externalId, label: current.label,
         state: STATE_BY_ACTION[action],
-        sessionExpiresAt: action === 'stop' || action === 'pause' ? null : current.session_expires_at,
+        // Pause/stop clear the deadline; start/resume begin a new bounded session so the sweeper can still stop it.
+        sessionExpiresAt: action === 'stop' || action === 'pause' ? null
+          : new Date(Date.now() + Math.min(5 * 60 * 60, adapter.maxSessionSeconds || 5 * 60 * 60) * 1000).toISOString(),
         capabilities: current.capabilities,
         resourceSnapshot: { ...current.resource_snapshot, lastLifecycleAction: action, lastLifecycleAt: new Date().toISOString() },
       });

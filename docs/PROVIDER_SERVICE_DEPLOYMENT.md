@@ -19,7 +19,7 @@ Do not reuse one provider's key for another provider. Do not add these values to
 
 Each enabled entry must explicitly supply: `id` (`instabox` or `freestyle`), `enabled`, `health`, `interactiveAndroid`, `persistentStorage`, `maxConcurrent`, `running`, `maxSessionSeconds`, `vcpusPerDevice`, `memoryGibPerDevice`, `monthlyVcpuHours`, `monthlyMemoryGibHours`, `remainingVcpuHours`, and `remainingMemoryGibHours`. Only enter capacity values confirmed in the provider account/dashboard. Unknown quota or health must not be represented as healthy capacity.
 
-For InstaBox's documented free-plan boundary, do not configure more than one concurrent machine or a two-hour initial session. Respect its idle pause and usage rules. Freestyle must have a validated Android snapshot before enabling it. The scheduler rejects disabled/unhealthy providers and enforces configured limits.
+For InstaBox's documented free-plan boundary, do not configure more than one concurrent machine or a two-hour (7200 s) session; the service refuses larger values unless `INSTABOX_ALLOW_PAID_PLAN=true`. Respect its idle pause and usage rules. Run `npm run instabox:validate` (read-only) before enabling it. Freestyle must have a validated Android snapshot before enabling it. The scheduler rejects disabled/unhealthy providers and enforces configured limits.
 
 ## API
 
@@ -30,5 +30,6 @@ For InstaBox's documented free-plan boundary, do not configure more than one con
 - `POST /v1/unhealthy`: mark a node unhealthy.
 - `POST /v1/lifecycle`: start, pause, resume or stop a runtime.
 - `POST /v1/sweep-expired`: pause/stop expired sessions.
+- `/v1/instabox/*`: InstaBox usage, machine list/get, device provisioning, `verify` (automatic readiness), `reconcile`, desktop and short-lived stream links. See [InstaBox Android provider](INSTABOX_ANDROID_PROVIDER.md).
 
 All API routes except `/healthz` require `Authorization: Bearer <GRIXDROID_PROVIDER_SERVICE_TOKEN>`. Provisioning is not a complete customer phone experience until provider-specific worker enrolment, ADB, persistent storage and WebRTC streaming are connected and tested end to end.

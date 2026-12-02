@@ -13,11 +13,11 @@
 | Provider | Role | Interactive Android | Persistent storage | Important boundary |
 |---|---|---:|---:|---|
 | Freestyle | Full Linux VM from a prebuilt GRIX Android snapshot | Yes, after snapshot validation | Yes | Free allowance is 200 vCPU-hours + 400 GiB-memory-hours/month, up to 10 concurrent VMs, 4 vCPU/8 GiB max per VM. A 4-vCPU/8-GiB five-hour session consumes 20 vCPU-hours and 40 GiB-hours; about 10 such sessions exhaust each monthly allowance. |
-| InstaBox | Native Android 14 Redroid template in one Firecracker microVM per machine | Yes | Yes, /data | Free plan: one machine; 2-hour initial run, usage-based extension up to 8 hours; 30-minute idle pause. Android is x86_64, software-rendered, no Google Play/Google services. Do not keep alive artificially. |
+| InstaBox | Android 14 template: a container in its own Firecracker microVM per machine, adb and desktop included | Yes | Yes, /data | Free plan: one machine, runs start at 120 minutes (growing with use up to 480), 30-minute idle pause, so not 24/7. Android is x86_64 only, software-rendered, no Google Play/Google services. Generic Android 14 only: Samsung/OPPO/Xiaomi models need real handsets. See [InstaBox Android provider](INSTABOX_ANDROID_PROVIDER.md). |
 | GratisVPS | Manually enrolled Linux worker host | Only after host preflight and Android/Binder test | Yes | Free VPS is 2 vCPU/2 GB, one year, no uptime SLA. This is not a provider provisioning API; a human creates it and installs the Grix worker agent. 2 GB is unlikely to host useful Android workloads. |
 | GitHub Emuly | Temporary CI Android emulator test job | No customer-interactive session | No | GitHub-hosted job max 6 hours; Free Codespaces quota is 120 compute hours/month. CI jobs are tests, not a persistent remote device. Never expose a CI runner as a user phone. |
 
-The provider adapters deliberately encode these differences. Freestyle requires an operator-built Android snapshot. InstaBox creates its documented android template. GratisVPS is an enrolled agent, not a cloud create API. GitHub Emuly dispatches CI work only and is excluded from interactive session scheduling.
+The provider adapters deliberately encode these differences. Freestyle requires an operator-built Android snapshot. InstaBox creates its documented android template, and only after `GET /v1/usage` proves a zero-cost Free plan with an open machine slot. GratisVPS is an enrolled agent, not a cloud create API. GitHub Emuly dispatches CI work only and is excluded from interactive session scheduling.
 
 ## Session lifecycle
 
@@ -59,4 +59,4 @@ Also keep the existing server-only Supabase values: SUPABASE_URL, SUPABASE_API_K
 
 ## Current implementation status
 
-The adapter and scheduler modules are an integration foundation. The existing Android Emulator worker is still the only fully integrated customer worker. Before enabling each new provider in production, implement its enrolment handshake into grixdroid_private.workers, confirm the exact provider account limits, verify Binder/ADB/streaming, apply the migration, and run a real end-to-end test. In particular, GratisVPS cannot create a server via API, Freestyle needs a validated Android snapshot, and Emuly cannot provide an interactive five-hour phone.
+The adapter and scheduler modules are an integration foundation. InstaBox additionally has lifecycle, automatic readiness checks and registry registration (provider nodes only; it is not wired into the Cloud Devices queue). The existing Android Emulator worker is still the only fully integrated customer worker. Before enabling each new provider in production, implement its enrolment handshake into grixdroid_private.workers, confirm the exact provider account limits, verify Binder/ADB/streaming, apply the migration, and run a real end-to-end test. In particular, GratisVPS cannot create a server via API, Freestyle needs a validated Android snapshot, and Emuly cannot provide an interactive five-hour phone.

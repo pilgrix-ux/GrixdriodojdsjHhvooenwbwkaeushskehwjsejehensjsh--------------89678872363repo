@@ -18,7 +18,8 @@
     "physical-device-worker": "node --env-file=.env.physical-worker server/physical-device-worker.mjs",
     "device:ddp-smoke": "node scripts/google-ddp-device-smoke.mjs",
     "device-worker:doctor": "node --env-file=.env.worker server/worker-doctor.mjs",
-    "provider-service": "node server/provider-service.mjs"
+    "provider-service": "node server/provider-service.mjs",
+    "instabox:validate": "node scripts/instabox-validate.mjs"
   },
   "devDependencies": {
     "typescript": "~5.9.3",

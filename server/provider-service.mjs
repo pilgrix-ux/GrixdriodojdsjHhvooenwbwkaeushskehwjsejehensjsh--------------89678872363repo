@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createProviderAdapters, assessInstaBoxPlan, summarizeMachine, INSTABOX_ANDROID_FACTS } from './provider-adapters.mjs';
 import { checkInstaBoxAndroid } from './instabox-readiness.mjs';
+import { createCustomerRoutes } from './instabox-customer.mjs';
 import { DistributedProviderPool } from './provider-pool.mjs';
 import { ProviderRegistry } from './provider-registry.mjs';
 
@@ -181,6 +182,8 @@ export function createProviderService({ env = process.env, logger = console, ada
     return false;
   }
 
+  const handleCustomer = createCustomerRoutes({ pool, instabox, readJson, send, intIn, allowPaidPlan: env.INSTABOX_ALLOW_PAID_PLAN === 'true' });
+
   const server = createServer(async (request, response) => {
     const url = new URL(request.url || '/', 'http://localhost');
     if (request.method === 'GET' && url.pathname === '/healthz') {
@@ -196,6 +199,7 @@ export function createProviderService({ env = process.env, logger = console, ada
           nodes,
         });
       }
+      if (url.pathname.startsWith('/v1/customer/instabox/') && await handleCustomer(request, url, response)) return;
       if (url.pathname.startsWith('/v1/instabox/') && await handleInstaBox(request, url, response)) return;
       if (request.method === 'POST' && url.pathname === '/v1/provision') {
         const input = await readJson(request);

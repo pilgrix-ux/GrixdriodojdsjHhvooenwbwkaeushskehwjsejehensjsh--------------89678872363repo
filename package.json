@@ -13,7 +13,7 @@
     "test": "cargo test --lib",
     "device-bridge": "node server/adb-bridge.mjs",
     "device-worker": "node --env-file=.env.worker server/cloud-worker.mjs",
-    "test:worker": "node --test server/*.test.mjs",
+    "test:worker": "node --experimental-strip-types --test server/*.test.mjs",
     "mediamtx-auth": "node --env-file=.env.mediamtx-auth server/mediamtx-auth.mjs",
     "physical-device-worker": "node --env-file=.env.physical-worker server/physical-device-worker.mjs",
     "device:ddp-smoke": "node scripts/google-ddp-device-smoke.mjs",

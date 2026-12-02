@@ -2,13 +2,18 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ],
   "git": {
     "deploymentEnabled": {
       "ui/grix-device-studio": false
+    }
+  },
+  "functions": {
+    "api/instabox/*.mjs": {
+      "maxDuration": 60
     }
   }
 }

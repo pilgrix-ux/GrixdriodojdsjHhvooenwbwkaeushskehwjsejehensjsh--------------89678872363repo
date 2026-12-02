@@ -63,6 +63,8 @@ export class DistributedProviderPool {
         androidVersion: request.androidVersion,
         deviceModel: request.deviceModel,
         providerKind: adapter.kind,
+        // Tenant owner: set only by the trusted customer route (validated Supabase user id), never by a browser.
+        ...(typeof request.ownerId === 'string' && /^[0-9a-f-]{36}$/i.test(request.ownerId) ? { ownerId: request.ownerId.toLowerCase() } : {}),
       },
       resourceSnapshot: {
         vcpus: provider.vcpusPerDevice,

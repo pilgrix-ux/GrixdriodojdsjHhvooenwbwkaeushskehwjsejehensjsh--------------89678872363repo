@@ -61,14 +61,14 @@ becomes `unhealthy` with the failed checks, unless `failOpen:true` is sent. Paus
 
 `GET /v1/instabox/usage`, `GET /v1/instabox/machines`, `GET /v1/instabox/machines/{id}`, `POST /v1/instabox/devices`,
 `POST /v1/instabox/devices/{id}/verify`, `.../reconcile`, `.../desktop` (`{action:'status'|'start'}`), `POST|DELETE .../stream`.
-Device routes only act on machines registered in `grixdroid_private.provider_nodes`.
+Device routes only act on machines registered in `grixdroid_private.provider_nodes`. These are operator routes. Customers use `/v1/customer/instabox/*`, which also require `x-grix-owner-id` and act only on nodes whose `capabilities.ownerId` matches.
 
-## Cloud Devices page and queue: deliberately not wired
+## Cloud Devices page: a separate InstaBox section, not the worker queue
 
-The existing queue (`grixdroid_claim_device_request`, `cloud_devices`, WebRTC via MediaMTX) assumes a worker that runs adb locally and
-publishes video. An InstaBox phone is reachable only through InstaBox's API and iframe stream link, so no worker row, `cloud_devices`
-row or request is created. Nothing is shown as a device until a verified `ready` provider node exists; wiring it into the page needs a
-dedicated worker/gateway design and is a later step.
+The existing queue (`grixdroid_claim_device_request`, `cloud_devices`, WebRTC via MediaMTX) assumes a worker that runs adb locally and publishes video.
+An InstaBox phone is reachable only through InstaBox's API and an iframe stream link, so no worker row, `cloud_devices` row or request is created.
+Verified, starting and stopped phones of the signed-in user appear in their own **InstaBox Android** section, through the same-origin proxy and
+owner checks described in [INSTABOX_CUSTOMER_PROXY.md](INSTABOX_CUSTOMER_PROXY.md). Nothing is shown as ready until `verify` passes.
 
 ## Operating it
 

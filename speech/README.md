@@ -18,6 +18,6 @@ For that reason, this first change adds only the stable TypeScript request/respo
 
 ## Shared response contract
 
-See contract.ts. The cloud service currently supports auto, qwen, and whisper. Nemotron is not exposed until its adapter is implemented and validated.
+See contract.ts. The cloud service contract supports auto, qwen, whisper and naijavox. Auto routes explicit Nigerian-language hints (Yoruba, Hausa, Igbo, Nigerian Pidgin and Nigerian English) to NaijaVox; other requests use Qwen. Nemotron is not exposed until its streaming adapter is implemented and validated. The response field `processing_seconds` is model execution time, not the recording duration.
 
 The contract deliberately does not contain an accuracy/confidence field. Cross-engine text agreement is only a disagreement signal; it is not proof that either transcript is correct.

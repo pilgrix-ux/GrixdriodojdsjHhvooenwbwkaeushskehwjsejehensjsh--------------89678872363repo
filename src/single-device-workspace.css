@@ -1,19 +1,19 @@
 /* Single-device GRIXDroid workspace: Appetize-inspired, one live handset. */
-body:has(.grixdroid-single-workspace) {
+body:has(#grix-cloud-dashboard:not([hidden]) .grixdroid-single-workspace) {
   display: block;
   min-height: 100dvh;
   padding: 0;
   background: #f3f3f0;
   color: #172033;
 }
-body:has(.grixdroid-single-workspace)::before { display: none; }
-#app:has(.grixdroid-single-workspace) {
+body:has(#grix-cloud-dashboard:not([hidden]) .grixdroid-single-workspace)::before { display: none; }
+#app:has(#grix-cloud-dashboard:not([hidden]) .grixdroid-single-workspace) {
   width: 100%;
   min-height: 100dvh;
   max-width: none;
   padding: 0;
 }
-.grix-cloud-panel:has(.grixdroid-single-workspace) {
+.grix-cloud-panel:has(#grix-cloud-dashboard:not([hidden]) .grixdroid-single-workspace) {
   width: 100%;
   max-width: none;
   min-height: 100dvh;
@@ -25,7 +25,7 @@ body:has(.grixdroid-single-workspace)::before { display: none; }
   color: #172033;
   box-shadow: none;
 }
-.grix-cloud-dashboard:has(.grixdroid-single-workspace) {
+.grix-cloud-dashboard:not([hidden]):has(.grixdroid-single-workspace) {
   display: block;
   min-height: 100dvh;
   gap: 0;

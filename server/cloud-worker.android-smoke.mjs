@@ -214,6 +214,7 @@ async function main() {
     console.log('[smoke] Asking GRIXDroid worker to stop the Android device without wiping it.');
     const stopped = await api('POST', '/api/v1/devices/' + DEVICE_ID + '/stop');
     if (!stopped.dataPreserved) throw new Error('Worker did not confirm that AVD data was preserved.');
+    if (stopped.device?.state !== 'stopped') throw new Error('Worker returned before Android shutdown was complete.');
     await run(adb, ['-s', serial, 'wait-for-disconnect'], { timeout: 45000 }).catch(() => {});
     await sleep(1500);
 
@@ -242,7 +243,7 @@ async function main() {
       ', Play Store + Google Play services verified, and Android Settings data survived GRIXDroid worker stop/start.\n');
 
     console.log('[smoke] PASS: GRIXDroid worker stopped and restarted real Android ' + after.androidRelease +
-      ' with Play Store; Android Settings data was retained.');
+      ' with Play Store; an Android shared-storage file was retained.');
   } finally {
     if (worker && worker.exitCode === null) {
       worker.kill('SIGTERM');

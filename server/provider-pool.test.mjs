@@ -106,7 +106,8 @@ test('expired provisioning nodes are stopped even if the worker never reports re
   const adapter = {
     id: 'instabox', interactiveAndroid: true, persistentStorage: true,
     async create() { return { externalId: 'machine-4', state: 'starting' }; },
-    async pause(id) { calls.push(id); },
+    async pause(id) { calls.push(['pause', id]); },
+    async stop(id) { calls.push(['stop', id]); },
   };
   const pool = new DistributedProviderPool({
     adapters: [adapter], registry,
@@ -115,8 +116,78 @@ test('expired provisioning nodes are stopped even if the worker never reports re
   await pool.provision({ requestId: 'request-4', sessionSeconds: 60 });
   const expired = await pool.sweepExpired(Date.now() + 61_000);
   assert.equal(expired.length, 1);
-  assert.equal(calls[0], 'machine-4');
-  assert.equal(registry.nodes[0].node_state, 'paused');
+  assert.deepEqual(calls[0], ['stop', 'machine-4']);
+  assert.equal(registry.nodes[0].node_state, 'stopped');
+});
+
+
+test('pause and resume preserve one absolute session deadline; expired sessions cannot restart', async () => {
+  const registry = fakeRegistry();
+  let now = Date.now();
+  const calls = [];
+  const adapter = {
+    id: 'instabox', interactiveAndroid: true, persistentStorage: true,
+    maxSessionSeconds: 7200,
+    async create() { return { externalId: 'machine-5', state: 'starting' }; },
+    async pause(id) { calls.push(['pause', id]); },
+    async resume(id) { calls.push(['resume', id]); },
+    async start(id) { calls.push(['start', id]); },
+    async stop(id) { calls.push(['stop', id]); },
+  };
+  const pool = new DistributedProviderPool({
+    adapters: [adapter], registry,
+    providerSnapshots: async () => [snapshot({ maxSessionSeconds: 7200 })],
+    now: () => now,
+  });
+  const created = await pool.provision({ requestId: 'request-5', sessionSeconds: 120 });
+  const deadline = created.registryNode.session_expires_at;
+  await pool.lifecycle('instabox', 'machine-5', 'pause');
+  assert.equal(registry.nodes[0].session_expires_at, deadline);
+  now += 60_000;
+  await pool.lifecycle('instabox', 'machine-5', 'resume');
+  assert.equal(registry.nodes[0].session_expires_at, deadline);
+  assert.equal(registry.nodes[0].node_state, 'provisioning');
+
+  now = Date.parse(deadline);
+  const callsBeforeExpiredRestart = calls.length;
+  await assert.rejects(
+    () => pool.lifecycle('instabox', 'machine-5', 'resume'),
+    { code: 'SESSION_EXPIRED', status: 409 },
+  );
+  await assert.rejects(
+    () => pool.lifecycle('instabox', 'machine-5', 'start'),
+    { code: 'SESSION_EXPIRED', status: 409 },
+  );
+  assert.equal(calls.length, callsBeforeExpiredRestart, 'expired sessions are rejected before calling the provider');
+  assert.equal(registry.nodes[0].session_expires_at, deadline);
+});
+
+test('the expiry sweeper stops a paused machine without deleting persistent data', async () => {
+  const registry = fakeRegistry();
+  let now = Date.now();
+  const calls = [];
+  const adapter = {
+    id: 'instabox', interactiveAndroid: true, persistentStorage: true,
+    async create() { return { externalId: 'machine-6', state: 'starting' }; },
+    async pause(id) { calls.push(['pause', id]); },
+    async stop(id) { calls.push(['stop', id]); },
+    async delete(id) { calls.push(['delete', id]); },
+  };
+  const pool = new DistributedProviderPool({
+    adapters: [adapter], registry,
+    providerSnapshots: async () => [snapshot()],
+    now: () => now,
+  });
+  await pool.provision({ requestId: 'request-6', sessionSeconds: 60 });
+  await pool.lifecycle('instabox', 'machine-6', 'pause');
+  const deadline = registry.nodes[0].session_expires_at;
+  now = Date.parse(deadline);
+  const expired = await pool.sweepExpired();
+  assert.deepEqual(expired, [{ providerId: 'instabox', externalId: 'machine-6', action: 'stop' }]);
+  assert.deepEqual(calls, [['pause', 'machine-6'], ['stop', 'machine-6']]);
+  assert.equal(registry.nodes[0].node_state, 'stopped');
+  assert.equal(registry.nodes[0].session_expires_at, deadline);
+  assert.equal(calls.some(([action]) => action === 'delete'), false);
 });
 
 test('pool refuses to claim a CI worker can serve a persistent interactive phone', async () => {

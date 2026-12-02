@@ -14,7 +14,8 @@
     "mediamtx-auth": "node --env-file=.env.mediamtx-auth server/mediamtx-auth.mjs",
     "physical-device-worker": "node --env-file=.env.physical-worker server/physical-device-worker.mjs",
     "device:ddp-smoke": "node scripts/google-ddp-device-smoke.mjs",
-    "device-worker:doctor": "node --env-file=.env.worker server/worker-doctor.mjs"
+    "device-worker:doctor": "node --env-file=.env.worker server/worker-doctor.mjs",
+    "provider-service": "node server/provider-service.mjs"
   },
   "devDependencies": {
     "typescript": "~5.9.3",

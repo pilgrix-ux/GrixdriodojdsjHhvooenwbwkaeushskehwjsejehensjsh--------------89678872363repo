@@ -1,5 +1,7 @@
 import { createServer } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { createProviderAdapters } from './provider-adapters.mjs';
 import { DistributedProviderPool } from './provider-pool.mjs';
 import { ProviderRegistry } from './provider-registry.mjs';
@@ -128,7 +130,7 @@ export function createProviderService({ env = process.env, logger = console } = 
   return { server, providers };
 }
 
-if (import.meta.url === new URL(process.argv[1] || '', 'file:').href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const { server, providers } = createProviderService();
   server.listen(PORT, HOST, () => {
     console.log('GRIXDroid provider pool listening on ' + HOST + ':' + PORT + '; configured providers: ' + providers.length);

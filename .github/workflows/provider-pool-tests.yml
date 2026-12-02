@@ -18,4 +18,4 @@ jobs:
         with:
           node-version: 22
       - name: Test distributed provider pool
-        run: node --test server/provider-adapters.test.mjs server/provider-scheduler.test.mjs server/provider-pool.test.mjs
+        run: node --test server/provider-adapters.test.mjs server/provider-scheduler.test.mjs server/provider-pool.test.mjs server/provider-service.test.mjs

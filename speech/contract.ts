@@ -1,16 +1,15 @@
 /**
  * Stable client contract for GRIX Speech Engine.
- * Kept independent from the browser virtual-phone runtime so a future native
- * Android client can implement the same request/response shape.
+ * Shared by GRIX Code and the future native GRIXDroid client.
  */
-export type SpeechEngine = "auto" | "qwen" | "whisper";
+export type SpeechEngine = "auto" | "qwen" | "whisper" | "naijavox";
 
 export interface SpeechTranscriptionOptions {
-  /** Leave undefined to let the recognizer detect the language. */
+  /** Leave undefined to let the selected recognizer detect the language. */
   language?: string;
   /** Runs a second model and adds latency/compute cost. */
   compare?: boolean;
-  /** Defaults to auto (Qwen primary in the first cloud service release). */
+  /** Auto routes explicit Nigerian-language hints to NaijaVox; otherwise Qwen. */
   engine?: SpeechEngine;
 }
 
@@ -27,7 +26,8 @@ export interface SpeechTranscription {
   language: string | null;
   engine: string;
   model: string;
-  duration_seconds: number;
+  /** Model execution time, not the uploaded recording's duration. */
+  processing_seconds: number;
   verification: SpeechVerification | null;
 }
 

@@ -12,11 +12,12 @@ const READY_CHECKS = Object.freeze(['bootCompleted', 'adbHealthy', 'storageMount
 
 export class DistributedProviderPool {
   /** readinessChecks: { [providerId]: async (adapter, externalId, options) => { ready, failed, checks, handshake } } */
-  constructor({ adapters, registry, providerSnapshots, readinessChecks = {} }) {
+  constructor({ adapters, registry, providerSnapshots, readinessChecks = {}, now = () => Date.now() }) {
     this.adapters = new Map(adapters.map((adapter) => [adapter.id, adapter]));
     this.registry = registry;
     this.providerSnapshots = providerSnapshots;
     this.readinessChecks = readinessChecks;
+    this.now = now;
   }
 
   async findNode(providerId, externalId) {
@@ -49,7 +50,7 @@ export class DistributedProviderPool {
     });
     if (!created.externalId) throw new Error('Provider created a machine but returned no external machine identifier.');
 
-    const expiresAt = new Date(Date.now() + request.sessionSeconds * 1000).toISOString();
+    const expiresAt = new Date(this.now() + request.sessionSeconds * 1000).toISOString();
     const nodeInput = {
       providerId: provider.id,
       externalId: created.externalId,
@@ -202,7 +203,8 @@ export class DistributedProviderPool {
     if (state === node.node_state) return { changed: false, state, machineState: machine.state, registryNode: node };
     const registryNode = await this.registry.upsertProviderNode({
       providerId, externalId, label: node.label, state,
-      sessionExpiresAt: state === 'paused' || state === 'stopped' || state === 'unhealthy' || state === 'disabled' ? null : node.session_expires_at,
+      // Retain the absolute deadline across provider-reported pauses and stops.
+      sessionExpiresAt: node.session_expires_at,
       capabilities: node.capabilities,
       resourceSnapshot: { ...node.resource_snapshot, providerState: machine.state, reconciledAt: new Date().toISOString() },
     });
@@ -228,7 +230,8 @@ export class DistributedProviderPool {
       externalId,
       label: current.label,
       state: 'unhealthy',
-      sessionExpiresAt: null,
+      // An unhealthy node cannot be restarted with a fresh runtime window.
+      sessionExpiresAt: current.session_expires_at,
       capabilities: current.capabilities,
       resourceSnapshot: {
         ...current.resource_snapshot,
@@ -242,27 +245,38 @@ export class DistributedProviderPool {
     const adapter = this.adapters.get(providerId);
     if (!adapter) throw new Error('Unknown provider: ' + providerId);
     if (!['start', 'pause', 'resume', 'stop'].includes(action)) throw new Error('Unsupported lifecycle action.');
+
+    // Resolve the registered node before contacting the provider. Starting or resuming never grants
+    // a fresh runtime window: it must fit inside the absolute deadline created at provisioning.
+    const current = await this.findNode(providerId, externalId);
+    if (!current) throw new Error('Provider node is not registered.');
+    if (action === 'start' || action === 'resume') {
+      const deadline = Date.parse(current.session_expires_at || '');
+      if (!Number.isFinite(deadline) || deadline <= this.now()) {
+        const error = new Error('This Android session has expired and cannot be restarted. Create a new session within the provider plan limits.');
+        error.code = 'SESSION_EXPIRED';
+        error.status = 409;
+        throw error;
+      }
+    }
+
     const method = action === 'resume' && typeof adapter.resume === 'function' ? 'resume' : action;
     if (typeof adapter[method] !== 'function') throw new Error(providerId + ' does not support ' + action + '.');
     const result = await adapter[method](externalId);
-    const current = (await this.registry.listProviders()).find((node) => node.provider_id === providerId && node.external_id === externalId);
-    if (current) {
-      await this.registry.upsertProviderNode({
-        providerId, externalId, label: current.label,
-        state: STATE_BY_ACTION[action],
-        // Pause/stop clear the deadline; start/resume begin a new bounded session so the sweeper can still stop it.
-        sessionExpiresAt: action === 'stop' || action === 'pause' ? null
-          : new Date(Date.now() + Math.min(5 * 60 * 60, adapter.maxSessionSeconds || 5 * 60 * 60) * 1000).toISOString(),
-        capabilities: current.capabilities,
-        resourceSnapshot: { ...current.resource_snapshot, lastLifecycleAction: action, lastLifecycleAt: new Date().toISOString() },
-      });
-    }
+    await this.registry.upsertProviderNode({
+      providerId, externalId, label: current.label,
+      state: STATE_BY_ACTION[action],
+      // Pause, stop, start and resume all preserve the single absolute session deadline.
+      sessionExpiresAt: current.session_expires_at,
+      capabilities: current.capabilities,
+      resourceSnapshot: { ...current.resource_snapshot, lastLifecycleAction: action, lastLifecycleAt: new Date(this.now()).toISOString() },
+    });
     return result;
   }
 
-  async sweepExpired(now = Date.now()) {
+  async sweepExpired(now = this.now()) {
     const nodes = await this.registry.listProviders();
-    const expirableStates = new Set(['provisioning', 'starting', 'ready', 'busy']);
+    const expirableStates = new Set(['provisioning', 'starting', 'ready', 'busy', 'paused']);
     const expired = nodes.filter((node) =>
       expirableStates.has(node.node_state) &&
       node.session_expires_at &&
@@ -272,7 +286,9 @@ export class DistributedProviderPool {
     for (const node of expired) {
       const adapter = this.adapters.get(node.provider_id);
       if (!adapter) continue;
-      const action = typeof adapter.pause === 'function' ? 'pause' : 'stop';
+      // Stop the session at its original deadline without deleting the machine or persistent data.
+      const action = typeof adapter.stop === 'function' ? 'stop' : (typeof adapter.pause === 'function' ? 'pause' : null);
+      if (!action) continue;
       await this.lifecycle(node.provider_id, node.external_id, action);
       results.push({ providerId: node.provider_id, externalId: node.external_id, action });
     }

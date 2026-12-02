@@ -141,11 +141,12 @@ test('pool.verify registers ready only after all checks; failure stops the machi
 test('pool.reconcile maps provider pause/stop/error, keeps a running ready node ready, and resume re-enters provisioning', async () => {
   const { adapter, registry, pool } = makePool();
   await pool.provision({ requestId: 'r3', providerId: 'instabox', sessionSeconds: 3600 });
+  const absoluteDeadline = registry.nodes[0].session_expires_at;
   await pool.verify('instabox', ID);
   assert.equal((await pool.reconcile('instabox', ID)).changed, false);
   adapter.machineState = 'suspended';
   assert.equal((await pool.reconcile('instabox', ID)).state, 'paused');
-  assert.equal(registry.nodes[0].session_expires_at, null);
+  assert.equal(registry.nodes[0].session_expires_at, absoluteDeadline);
   adapter.machineState = 'error';
   assert.equal((await pool.reconcile('instabox', ID)).state, 'unhealthy');
 });

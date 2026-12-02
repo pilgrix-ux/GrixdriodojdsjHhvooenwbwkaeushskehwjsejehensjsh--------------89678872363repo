@@ -9,7 +9,7 @@ export interface SpeechTranscriptionOptions {
   language?: string;
   /** Runs a second model and adds latency/compute cost. */
   compare?: boolean;
-  /** Auto routes explicit Nigerian-language hints to NaijaVox; otherwise Qwen. */
+  /** Auto routes Nigerian-language hints to NaijaVox, Qwen-supported languages to Qwen, and other or unhinted languages to Whisper. */
   engine?: SpeechEngine;
 }
 

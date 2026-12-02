@@ -120,7 +120,10 @@ test('InstaBox desktop start and stream link use the documented bodies; ids are 
   await assert.rejects(adapter.getMachine('../../v1/keys'), (error) => error.code === 'INVALID_MACHINE_ID');
 });
 
-test('InstaBox surfaces the API error envelope and times out stuck requests', async () => {
+test('InstaBox surfaces the API error envelope and times out stuck requests', async (t) => {
+  // AbortSignal.timeout uses an unref'd timer; keep the test process alive while the mocked fetch waits for abort.
+  const keepAlive = setTimeout(() => {}, 100);
+  t.after(() => clearTimeout(keepAlive));
   const fake = routedFetch({ 'GET /v1/usage': { status: 429, body: { error: { code: 'rate_limited', message: 'slow down', retryable: true, retryAfterSeconds: 7 } } } });
   const adapter = new InstaBoxAdapter({ apiKey: 'test', fetchImpl: fake.fetchImpl });
   await assert.rejects(adapter.getUsage(), (error) => error.code === 'rate_limited' && error.message === 'slow down' && error.retryAfterSeconds === 7 && error.retryable === true);

@@ -14,8 +14,8 @@ const WORKER_ID = '33333333-3333-4333-8333-333333333333';
 const USER_ID = '44444444-4444-4444-8444-444444444444';
 const SESSION_ID = '55555555-5555-4555-8555-555555555555';
 const API_TOKEN = 'grixdroid-ci-worker-token-keep-local-only-2026';
-const SETTING_KEY = 'grixdroid_worker_persistence_probe';
 const SETTING_VALUE = 'survives_worker_stop_and_start';
+const PERSISTENCE_PROBE_PATH = '/sdcard/Download/grixdroid-persistence-probe.txt';
 
 async function run(file, args, options = {}) {
   return execFileAsync(file, args, {
@@ -205,12 +205,16 @@ async function main() {
       throw new Error('Worker did not verify the Android 15 Play Store system image: ' + JSON.stringify(listBefore));
     }
 
-    await run(adb, ['-s', serial, 'shell', 'settings', 'put', 'global', SETTING_KEY, SETTING_VALUE]);
+    const persistenceProbeFile = path.join(runnerTemp, 'grixdroid-android-persistence-probe.txt');
+    await writeFile(persistenceProbeFile, SETTING_VALUE + '\n');
+    await run(adb, ['-s', serial, 'shell', 'mkdir', '-p', '/sdcard/Download']);
+    await run(adb, ['-s', serial, 'push', persistenceProbeFile, PERSISTENCE_PROBE_PATH]);
     await run(adb, ['-s', serial, 'shell', 'sync']);
 
     console.log('[smoke] Asking GRIXDroid worker to stop the Android device without wiping it.');
     const stopped = await api('POST', '/api/v1/devices/' + DEVICE_ID + '/stop');
     if (!stopped.dataPreserved) throw new Error('Worker did not confirm that AVD data was preserved.');
+    if (stopped.device?.state !== 'stopped') throw new Error('Worker returned before Android shutdown was complete.');
     await run(adb, ['-s', serial, 'wait-for-disconnect'], { timeout: 45000 }).catch(() => {});
     await sleep(1500);
 
@@ -218,9 +222,9 @@ async function main() {
     const restarted = await api('POST', '/api/v1/devices/' + DEVICE_ID + '/start');
     if (restarted.device?.state !== 'running') throw new Error('Worker did not return the restarted device to running state.');
 
-    const retainedValue = String((await run(adb, ['-s', serial, 'shell', 'settings', 'get', 'global', SETTING_KEY])).stdout).trim();
+    const retainedValue = String((await run(adb, ['-s', serial, 'shell', 'cat', PERSISTENCE_PROBE_PATH])).stdout).trim();
     if (retainedValue !== SETTING_VALUE) {
-      throw new Error('Android data did not survive the worker stop/start cycle (found: ' + retainedValue + ').');
+      throw new Error('Android shared-storage data did not survive the worker stop/start cycle (found: ' + retainedValue + ').');
     }
 
     const after = (await api('GET', '/api/v1/devices')).devices?.find((item) => item.id === DEVICE_ID);
@@ -239,7 +243,7 @@ async function main() {
       ', Play Store + Google Play services verified, and Android Settings data survived GRIXDroid worker stop/start.\n');
 
     console.log('[smoke] PASS: GRIXDroid worker stopped and restarted real Android ' + after.androidRelease +
-      ' with Play Store; Android Settings data was retained.');
+      ' with Play Store; an Android shared-storage file was retained.');
   } finally {
     if (worker && worker.exitCode === null) {
       worker.kill('SIGTERM');

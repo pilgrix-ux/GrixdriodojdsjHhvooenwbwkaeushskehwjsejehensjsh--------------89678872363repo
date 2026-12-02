@@ -1,5 +1,6 @@
 import './cloud-devices.css';
 import './workspace.css';
+import { mountInstaBoxSection } from './instabox-devices';
 
 type AuthSession = {
   access_token: string;
@@ -179,6 +180,7 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     '  </div>',
     '  <div class="grix-cloud-section-heading"><div><span class="grix-cloud-section-kicker">ACTIVITY</span><h3>Provisioning activity</h3><p>Track device requests and their current status.</p></div></div>',
     '  <div class="grix-cloud-request-list" id="grix-cloud-request-list"><div class="grix-cloud-empty">No requests yet.</div></div>',
+    '  <section id="grix-instabox-section" aria-label="InstaBox Android 14 cloud phone"></section>',
     '  <div class="grix-cloud-viewer" id="grix-cloud-viewer" hidden>',
     '    <div class="grix-cloud-viewer-shell grix-appetize-shell" role="dialog" aria-modal="true" aria-label="GRIXDroid live Android device">',
     '      <header class="grix-appetize-header">',
@@ -253,6 +255,10 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
   };
 
   const notice = get<HTMLElement>('#grix-cloud-notice');
+  const instabox = mountInstaBoxSection(get<HTMLElement>('#grix-instabox-section'), {
+    getToken: () => accessToken(),
+    notify: (message, kind) => setNotice(message, kind),
+  });
   const status = get<HTMLElement>('#grix-cloud-status');
   const authPanel = get<HTMLElement>('#grix-cloud-auth');
   const dashboard = get<HTMLElement>('#grix-cloud-dashboard');
@@ -1180,6 +1186,7 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     ]);
     renderDevices(devices);
     renderRequests(requests);
+    void instabox.reload();
   }
 
   if (!configured) {
@@ -1450,6 +1457,7 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     await closeViewer();
     const current = authSession;
     authSession = null;
+    instabox.clear();
     availableTargets = [];
     renderDeviceTargetOptions();
     try { localStorage.removeItem(SESSION_STORAGE_KEY); } catch { /* Ignore unavailable storage. */ }

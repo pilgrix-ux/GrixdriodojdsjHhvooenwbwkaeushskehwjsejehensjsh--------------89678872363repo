@@ -59,6 +59,10 @@ Install the default Android 15 image with `sdkmanager --licenses` and `sdkmanage
 
 Use a dedicated, account-free lab handset connected to the worker host by USB. Configure a separate `.env.physical-worker` with the exact device properties read from ADB, the matching MediaMTX publishing credentials and a unique worker UUID. The physical worker requires `GRIXDROID_PHYSICAL_ENABLE_RESET=1` as an explicit destructive-cleanup opt-in. It resets session-installed apps, baseline third-party app data and common shared folders between controlled test sessions; this is not a factory reset or a hardened multi-tenant Android sandbox. Do not enroll a personal phone or expose the worker to untrusted public users. See [physical device worker setup](docs/PHYSICAL_DEVICE_WORKER.md).
 
+## InstaBox Android 14 provider
+
+The provider service can create one generic Android 14 test phone on InstaBox (`docs/INSTABOX_ANDROID_PROVIDER.md`). It is a container in its own microVM, x86_64 only, with software rendering and no Google Play or Google services. The Free plan has one machine, runs of about two hours and a 30-minute idle pause, so it is not a 24/7 device. Samsung, OPPO and Xiaomi models still require the matching physical handsets. The provider creates nothing unless `GET /v1/usage` proves a zero-cost Free plan with an open slot, registers devices in the private provider registry only, and shows the single allowlisted owner's phones (private testing only; InstaBox's terms bar offering it to third parties) in a separate InstaBox section of the Android Devices page (`docs/INSTABOX_CUSTOMER_PROXY.md`). It does not use the worker queue, and no persistent Android worker is enrolled by it.
+
 ## Persistent Linux worker deployment
 
 For a reboot-safe Pixel worker and an optional one-handset physical OEM worker, use the [persistent Linux host runbook](docs/PERSISTENT_WORKER_HOST.md). It includes systemd units, private environment-file placement, KVM requirements and service health checks. The runbook does not provision a VM or MediaMTX host.

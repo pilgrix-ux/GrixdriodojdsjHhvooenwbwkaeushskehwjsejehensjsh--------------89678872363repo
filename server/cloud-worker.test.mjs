@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import path from 'node:path';
 import os from 'node:os';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { androidVersionForApiLevel, getWorkerConfig, parseAvdSystemImagePath, parseResolution, parseSystemImagePackage, profileSettings, resolveApkSignerPath, resolveAvdManagerPath, validateAction } from './cloud-worker.mjs';
+import { androidVersionForApiLevel, getWorkerConfig, parseAvdSystemImagePath, parseResolution, parseSystemImagePackage, profileSettings, resolveApkSignerPath, resolveAvdManagerPath, validateAction, waitForChildExit, waitForDeviceDisconnect } from './cloud-worker.mjs';
 
 test('normalizes tap coordinates without accepting values outside the screen', () => {
   assert.deepEqual(validateAction({ type: 'tap', x: 0.5, y: 0.25 }), { type: 'tap', x: 0.5, y: 0.25 });
@@ -250,4 +251,36 @@ test('worker config supports the legacy service-role key as a temporary fallback
 
 test('worker config refuses unknown accelerator modes', () => {
   assert.throws(() => getWorkerConfig({ GRIXDROID_ACCEL: 'turbo' }), /must be auto, on or off/);
+});
+
+
+test('waits for the Android Emulator process to exit gracefully', async () => {
+  const child = new EventEmitter();
+  child.exitCode = null;
+  child.signalCode = null;
+  const pending = waitForChildExit(child, 100);
+  setTimeout(() => {
+    child.exitCode = 0;
+    child.emit('exit', 0, null);
+  }, 5);
+  assert.equal(await pending, true);
+});
+
+test('does not force-kill an Android Emulator when graceful exit times out', async () => {
+  const child = new EventEmitter();
+  child.exitCode = null;
+  child.signalCode = null;
+  let killed = false;
+  child.kill = () => { killed = true; };
+  assert.equal(await waitForChildExit(child, 5), false);
+  assert.equal(killed, false);
+  assert.equal(child.listenerCount('exit'), 0);
+});
+
+test('waits until ADB confirms that the Android device is disconnected', async () => {
+  let connected = true;
+  const pending = waitForDeviceDisconnect(async () => connected, 100, 1);
+  setTimeout(() => { connected = false; }, 5);
+  assert.equal(await pending, true);
+  assert.equal(await waitForDeviceDisconnect(async () => false, 1, 1), true);
 });

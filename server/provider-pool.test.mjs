@@ -1,0 +1,203 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DistributedProviderPool } from './provider-pool.mjs';
+
+function snapshot(overrides = {}) {
+  return {
+    id: 'instabox', enabled: true, health: 'healthy', interactiveAndroid: true,
+    persistentStorage: true, maxSessionSeconds: 28800, running: 0, maxConcurrent: 1,
+    remainingVcpuHours: 100, monthlyVcpuHours: 100,
+    remainingMemoryGibHours: 200, monthlyMemoryGibHours: 200,
+    vcpusPerDevice: 4, memoryGibPerDevice: 8, androidVersions: ['14'],
+    ...overrides,
+  };
+}
+
+function fakeRegistry() {
+  const nodes = [];
+  const usage = [];
+  return {
+    nodes, usage,
+    async upsertProviderNode(row) {
+      const node = {
+        provider_id: row.providerId,
+        external_id: row.externalId,
+        label: row.label,
+        node_state: row.state,
+        session_expires_at: row.sessionExpiresAt,
+        capabilities: row.capabilities,
+        resource_snapshot: row.resourceSnapshot,
+      };
+      const index = nodes.findIndex((item) => item.provider_id === row.providerId && item.external_id === row.externalId);
+      if (index < 0) nodes.push(node); else nodes[index] = node;
+      return node;
+    },
+    async recordUsage(row) { usage.push(row); },
+    async listProviders() { return nodes; },
+  };
+}
+
+test('pool provisions a machine as provisioning, never ready based only on provider state', async () => {
+  const registry = fakeRegistry();
+  const adapter = {
+    id: 'instabox', kind: 'android-container-vm', interactiveAndroid: true,
+    persistentStorage: true, supportsPause: true, maxSessionSeconds: 28800,
+    async create() { return { externalId: 'machine-1', state: 'running' }; },
+    async pause() {},
+  };
+  const pool = new DistributedProviderPool({
+    adapters: [adapter], registry,
+    providerSnapshots: async () => [snapshot()],
+  });
+  const result = await pool.provision({ requestId: 'request-1' });
+  assert.equal(result.externalId, 'machine-1');
+  assert.equal(result.state, 'provisioning');
+  assert.equal(registry.nodes[0].node_state, 'provisioning');
+  assert.ok(Date.parse(result.sessionExpiresAt) > Date.now() + 4.9 * 60 * 60 * 1000);
+  assert.equal(registry.usage.length, 1);
+});
+
+test('provider node becomes ready only after every Android and streaming handshake check passes', async () => {
+  const registry = fakeRegistry();
+  const adapter = {
+    id: 'instabox', interactiveAndroid: true, persistentStorage: true,
+    async create() { return { externalId: 'machine-2', state: 'starting' }; },
+  };
+  const pool = new DistributedProviderPool({
+    adapters: [adapter], registry,
+    providerSnapshots: async () => [snapshot()],
+  });
+  await pool.provision({ requestId: 'request-2' });
+  await assert.rejects(
+    () => pool.markReady('instabox', 'machine-2', { bootCompleted: true, adbHealthy: true }),
+    { code: 'ANDROID_HANDSHAKE_INCOMPLETE' },
+  );
+  const ready = await pool.markReady('instabox', 'machine-2', {
+    bootCompleted: true, adbHealthy: true, storageMounted: true,
+    streamingHealthy: true, androidVersion: '14',
+  });
+  assert.equal(ready.node_state, 'ready');
+  assert.equal(ready.capabilities.streamingHealthy, true);
+});
+
+test('failed registry persistence stops the provider but never deletes persistent storage', async () => {
+  const calls = [];
+  const registry = {
+    async upsertProviderNode() { throw new Error('database unavailable'); },
+    async recordUsage() {},
+  };
+  const adapter = {
+    id: 'instabox', interactiveAndroid: true, persistentStorage: true,
+    async create() { return { externalId: 'machine-3', state: 'starting' }; },
+    async stop(id) { calls.push(['stop', id]); },
+    async delete(id) { calls.push(['delete', id]); },
+  };
+  const pool = new DistributedProviderPool({
+    adapters: [adapter], registry,
+    providerSnapshots: async () => [snapshot()],
+  });
+  await assert.rejects(() => pool.provision({ requestId: 'request-3' }), /database unavailable/);
+  assert.deepEqual(calls, [['stop', 'machine-3']]);
+});
+
+test('expired provisioning nodes are stopped even if the worker never reports ready', async () => {
+  const registry = fakeRegistry();
+  const calls = [];
+  const adapter = {
+    id: 'instabox', interactiveAndroid: true, persistentStorage: true,
+    async create() { return { externalId: 'machine-4', state: 'starting' }; },
+    async pause(id) { calls.push(['pause', id]); },
+    async stop(id) { calls.push(['stop', id]); },
+  };
+  const pool = new DistributedProviderPool({
+    adapters: [adapter], registry,
+    providerSnapshots: async () => [snapshot()],
+  });
+  await pool.provision({ requestId: 'request-4', sessionSeconds: 60 });
+  const expired = await pool.sweepExpired(Date.now() + 61_000);
+  assert.equal(expired.length, 1);
+  assert.deepEqual(calls[0], ['stop', 'machine-4']);
+  assert.equal(registry.nodes[0].node_state, 'stopped');
+});
+
+
+test('pause and resume preserve one absolute session deadline; expired sessions cannot restart', async () => {
+  const registry = fakeRegistry();
+  let now = Date.now();
+  const calls = [];
+  const adapter = {
+    id: 'instabox', interactiveAndroid: true, persistentStorage: true,
+    maxSessionSeconds: 7200,
+    async create() { return { externalId: 'machine-5', state: 'starting' }; },
+    async pause(id) { calls.push(['pause', id]); },
+    async resume(id) { calls.push(['resume', id]); },
+    async start(id) { calls.push(['start', id]); },
+    async stop(id) { calls.push(['stop', id]); },
+  };
+  const pool = new DistributedProviderPool({
+    adapters: [adapter], registry,
+    providerSnapshots: async () => [snapshot({ maxSessionSeconds: 7200 })],
+    now: () => now,
+  });
+  const created = await pool.provision({ requestId: 'request-5', sessionSeconds: 120 });
+  const deadline = created.registryNode.session_expires_at;
+  await pool.lifecycle('instabox', 'machine-5', 'pause');
+  assert.equal(registry.nodes[0].session_expires_at, deadline);
+  now += 60_000;
+  await pool.lifecycle('instabox', 'machine-5', 'resume');
+  assert.equal(registry.nodes[0].session_expires_at, deadline);
+  assert.equal(registry.nodes[0].node_state, 'provisioning');
+
+  now = Date.parse(deadline);
+  const callsBeforeExpiredRestart = calls.length;
+  await assert.rejects(
+    () => pool.lifecycle('instabox', 'machine-5', 'resume'),
+    { code: 'SESSION_EXPIRED', status: 409 },
+  );
+  await assert.rejects(
+    () => pool.lifecycle('instabox', 'machine-5', 'start'),
+    { code: 'SESSION_EXPIRED', status: 409 },
+  );
+  assert.equal(calls.length, callsBeforeExpiredRestart, 'expired sessions are rejected before calling the provider');
+  assert.equal(registry.nodes[0].session_expires_at, deadline);
+});
+
+test('the expiry sweeper stops a paused machine without deleting persistent data', async () => {
+  const registry = fakeRegistry();
+  let now = Date.now();
+  const calls = [];
+  const adapter = {
+    id: 'instabox', interactiveAndroid: true, persistentStorage: true,
+    async create() { return { externalId: 'machine-6', state: 'starting' }; },
+    async pause(id) { calls.push(['pause', id]); },
+    async stop(id) { calls.push(['stop', id]); },
+    async delete(id) { calls.push(['delete', id]); },
+  };
+  const pool = new DistributedProviderPool({
+    adapters: [adapter], registry,
+    providerSnapshots: async () => [snapshot()],
+    now: () => now,
+  });
+  await pool.provision({ requestId: 'request-6', sessionSeconds: 60 });
+  await pool.lifecycle('instabox', 'machine-6', 'pause');
+  const deadline = registry.nodes[0].session_expires_at;
+  now = Date.parse(deadline);
+  const expired = await pool.sweepExpired();
+  assert.deepEqual(expired, [{ providerId: 'instabox', externalId: 'machine-6', action: 'stop' }]);
+  assert.deepEqual(calls, [['pause', 'machine-6'], ['stop', 'machine-6']]);
+  assert.equal(registry.nodes[0].node_state, 'stopped');
+  assert.equal(registry.nodes[0].session_expires_at, deadline);
+  assert.equal(calls.some(([action]) => action === 'delete'), false);
+});
+
+test('pool refuses to claim a CI worker can serve a persistent interactive phone', async () => {
+  const pool = new DistributedProviderPool({
+    adapters: [{ id: 'github-emuly', interactiveAndroid: false, persistentStorage: false }],
+    registry: {},
+    providerSnapshots: async () => [snapshot({
+      id: 'github-emuly', interactiveAndroid: false, persistentStorage: false,
+      maxSessionSeconds: 21600, maxConcurrent: 10,
+    })],
+  });
+  await assert.rejects(() => pool.provision(), { code: 'NO_ELIGIBLE_PROVIDER' });
+});

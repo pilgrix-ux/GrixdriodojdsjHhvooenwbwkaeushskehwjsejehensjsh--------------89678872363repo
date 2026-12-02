@@ -155,6 +155,8 @@ export function mountWorkspaceExperience(): void {
   const requestBox = dashboard.querySelector<HTMLElement>('.grix-cloud-request-box');
   const requestList = dashboard.querySelector<HTMLElement>('#grix-cloud-request-list');
   const viewer = dashboard.querySelector<HTMLElement>('#grix-cloud-viewer');
+  // Optional: the InstaBox section is moved into the Android Devices page below; its absence changes nothing.
+  const instaboxSection = dashboard.querySelector<HTMLElement>('#grix-instabox-section');
 
   if (!deviceHeading || !requestHeading || !deviceList || !requestBox || !requestList || !viewer) return;
 
@@ -295,6 +297,7 @@ export function mountWorkspaceExperience(): void {
     const footnote = sandboxPage.querySelector<HTMLElement>('.grix-workspace-footnote');
     sandboxPage.insertBefore(deviceSelection, footnote || null);
     sandboxPage.insertBefore(sandboxLayout, footnote || null);
+    if (instaboxSection) sandboxPage.insertBefore(instaboxSection, footnote || null);
   }
 
   const brandHeader = root.querySelector<HTMLElement>('.grix-cloud-heading');

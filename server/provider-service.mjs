@@ -1,0 +1,253 @@
+import { createServer } from 'node:http';
+import { timingSafeEqual } from 'node:crypto';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { createProviderAdapters, assessInstaBoxPlan, summarizeMachine, INSTABOX_ANDROID_FACTS } from './provider-adapters.mjs';
+import { checkInstaBoxAndroid } from './instabox-readiness.mjs';
+import { createCustomerRoutes } from './instabox-customer.mjs';
+import { DistributedProviderPool } from './provider-pool.mjs';
+import { ProviderRegistry } from './provider-registry.mjs';
+
+const PORT = Number(process.env.PORT || 8080);
+const HOST = process.env.HOST || '0.0.0.0';
+const MAX_BODY_BYTES = 64 * 1024;
+
+function required(name) {
+  const value = process.env[name];
+  if (!value) throw new Error(name + ' is required.');
+  return value;
+}
+
+const COUNTED_NODE_STATES = new Set(['provisioning', 'ready', 'busy']);
+const MACHINE_PATH = '(m_[a-z2-7]{26})';
+
+export function parseProviderConfig(raw = process.env.PROVIDER_POOL_CONFIG_JSON || '[]', env = process.env) {
+  const providers = JSON.parse(raw);
+  if (!Array.isArray(providers)) throw new Error('PROVIDER_POOL_CONFIG_JSON must be a JSON array.');
+  const ids = new Set();
+  for (const p of providers) {
+    if (!p || !['freestyle', 'instabox'].includes(p.id)) throw new Error('Only freestyle and instabox can be enabled for interactive Android.');
+    if (ids.has(p.id)) throw new Error('Duplicate provider configuration: ' + p.id);
+    ids.add(p.id);
+    for (const key of ['maxConcurrent', 'maxSessionSeconds', 'vcpusPerDevice', 'memoryGibPerDevice', 'monthlyVcpuHours', 'monthlyMemoryGibHours', 'remainingVcpuHours', 'remainingMemoryGibHours']) {
+      if (!Number.isFinite(Number(p[key])) || Number(p[key]) < 0) throw new Error('Provider ' + p.id + ' requires a non-negative numeric ' + key + '.');
+    }
+    if (p.enabled && p.health !== 'healthy') throw new Error('Enabled provider ' + p.id + ' must explicitly have health="healthy".');
+    if (p.enabled && p.id === 'instabox' && env.INSTABOX_ALLOW_PAID_PLAN !== 'true') {
+      // Free plan: one machine, runs start at 120 minutes. Paid limits need an explicit operator opt-in.
+      if (Number(p.maxConcurrent) > INSTABOX_ANDROID_FACTS.freePlan.runningAtOnce) throw new Error('InstaBox maxConcurrent cannot exceed 1 on the Free plan (set INSTABOX_ALLOW_PAID_PLAN=true only for a paid plan).');
+      if (Number(p.maxSessionSeconds) > INSTABOX_ANDROID_FACTS.freePlan.initialRunSeconds) throw new Error('InstaBox maxSessionSeconds cannot exceed 7200 on the Free plan.');
+    }
+    if (p.enabled && p.id === 'freestyle' && !process.env.FREESTYLE_ANDROID_SNAPSHOT_ID) {
+      throw new Error('FREESTYLE_ANDROID_SNAPSHOT_ID is required before Freestyle can be enabled.');
+    }
+  }
+  return providers;
+}
+
+function authorized(request, token) {
+  const header = request.headers.authorization || '';
+  const supplied = header.startsWith('Bearer ') ? header.slice(7) : '';
+  const a = Buffer.from(supplied);
+  const b = Buffer.from(token);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+async function readJson(request) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) throw Object.assign(new Error('Request body too large.'), { status: 413 });
+    chunks.push(chunk);
+  }
+  if (!size) return {};
+  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
+  catch { throw Object.assign(new Error('Request body must be valid JSON.'), { status: 400 }); }
+}
+
+function send(response, status, value) {
+  response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  response.end(JSON.stringify(value));
+}
+
+const intIn = (value, min, max, fallback) => Math.min(max, Math.max(min, Number.isFinite(Number(value)) && value !== undefined ? Math.floor(Number(value)) : fallback));
+
+export function createProviderService({ env = process.env, logger = console, adapters: injectedAdapters, registry: injectedRegistry, fetchImpl } = {}) {
+  const token = env.GRIXDROID_PROVIDER_SERVICE_TOKEN;
+  if (!token || token.length < 32) throw new Error('GRIXDROID_PROVIDER_SERVICE_TOKEN must be set to a random value of at least 32 characters.');
+  if (!env.SUPABASE_URL || !env.SUPABASE_API_KEY || !env.SUPABASE_SERVICE_ROLE_JWT) {
+    throw new Error('SUPABASE_URL, SUPABASE_API_KEY and SUPABASE_SERVICE_ROLE_JWT are required.');
+  }
+  const providers = parseProviderConfig(env.PROVIDER_POOL_CONFIG_JSON || '[]', env);
+  const registry = injectedRegistry || new ProviderRegistry({
+    url: env.SUPABASE_URL,
+    apiKey: env.SUPABASE_API_KEY,
+    serviceRoleJwt: env.SUPABASE_SERVICE_ROLE_JWT,
+  });
+  const adapters = injectedAdapters || createProviderAdapters({
+    freestyle: { apiKey: env.FREESTYLE_API_KEY, snapshotId: env.FREESTYLE_ANDROID_SNAPSHOT_ID, fetchImpl },
+    instabox: { apiKey: env.INSTABOX_API_KEY, allowPaidPlan: env.INSTABOX_ALLOW_PAID_PLAN === 'true', fetchImpl },
+  });
+  const instabox = adapters.find((adapter) => adapter.id === 'instabox');
+  const pool = new DistributedProviderPool({
+    adapters,
+    registry,
+    readinessChecks: { instabox: checkInstaBoxAndroid },
+    // Live occupancy comes from the registry; the configured number can only raise it, never hide a running device.
+    providerSnapshots: async () => {
+      const nodes = await registry.listProviders();
+      return providers.map((p) => {
+        const adapter = adapters.find((a) => a.id === p.id);
+        return {
+          ...p,
+          // Capabilities are facts about the adapter; configuration may only withhold them, never grant them.
+          interactiveAndroid: Boolean(adapter?.interactiveAndroid) && p.interactiveAndroid !== false,
+          persistentStorage: Boolean(adapter?.persistentStorage) && p.persistentStorage !== false,
+          ...(adapter?.androidVersions ? { androidVersions: adapter.androidVersions } : {}),
+          running: Math.max(Number(p.running) || 0, nodes.filter((n) => n.provider_id === p.id && COUNTED_NODE_STATES.has(n.node_state)).length),
+        };
+      });
+    },
+  });
+
+  async function registeredInstaBoxNode(machineId) {
+    const node = await pool.findNode('instabox', machineId);
+    if (!node) throw Object.assign(new Error('That InstaBox machine is not a registered Grix device.'), { status: 404, code: 'NODE_NOT_REGISTERED' });
+    return node;
+  }
+
+  async function handleInstaBox(request, url, response) {
+    if (!instabox) return false;
+    const path = url.pathname;
+    if (request.method === 'GET' && path === '/v1/instabox/usage') {
+      const usage = await instabox.getUsage();
+      send(response, 200, { plan: assessInstaBoxPlan(usage), facts: INSTABOX_ANDROID_FACTS });
+      return true;
+    }
+    if (request.method === 'GET' && path === '/v1/instabox/machines') {
+      const result = await instabox.listMachines({ limit: intIn(url.searchParams.get('limit'), 1, 200, 50), cursor: url.searchParams.get('cursor') || undefined });
+      send(response, 200, { machines: (result?.machines || []).map(summarizeMachine), nextCursor: result?.nextCursor || null });
+      return true;
+    }
+    let match = path.match(new RegExp('^/v1/instabox/machines/' + MACHINE_PATH + '$'));
+    if (request.method === 'GET' && match) {
+      send(response, 200, { machine: summarizeMachine(await instabox.getMachine(match[1])) });
+      return true;
+    }
+    if (request.method === 'POST' && path === '/v1/instabox/devices') {
+      const input = await readJson(request);
+      // Free-plan sessions are two hours at most unless a paid-plan operator raised the provider limit in config.
+      const sessionSeconds = intIn(input.sessionSeconds, 60, 5 * 60 * 60, instabox.maxSessionSeconds);
+      send(response, 202, await pool.provision({ ...input, sessionSeconds, providerId: 'instabox', androidVersion: '14' }));
+      return true;
+    }
+    match = path.match(new RegExp('^/v1/instabox/devices/' + MACHINE_PATH + '/(verify|reconcile|desktop|stream)$'));
+    if (!match) return false;
+    const [, machineId, action] = match;
+    const node = await registeredInstaBoxNode(machineId);
+    if (request.method === 'POST' && action === 'reconcile') {
+      send(response, 200, await pool.reconcile('instabox', machineId));
+      return true;
+    }
+    if (request.method === 'POST' && action === 'verify') {
+      const input = await readJson(request);
+      send(response, 200, await pool.verify('instabox', machineId, {
+        timeoutMs: intIn(input.timeoutMs, 1000, 300_000, 180_000), failOpen: input.failOpen === true,
+      }));
+      return true;
+    }
+    const live = node.node_state === 'ready' || node.node_state === 'busy';
+    if (request.method === 'POST' && action === 'desktop') {
+      const input = await readJson(request);
+      if (input.action === 'start') {
+        if (!live) throw Object.assign(new Error('Device is not ready.'), { status: 409, code: 'DEVICE_NOT_READY' });
+        return send(response, 200, await instabox.desktopStart(machineId)), true;
+      }
+      return send(response, 200, await instabox.desktopStatus(machineId)), true;
+    }
+    if (action === 'stream') {
+      if (!live) throw Object.assign(new Error('Device is not ready; no stream link was created.'), { status: 409, code: 'DEVICE_NOT_READY' });
+      if (request.method === 'POST') {
+        const input = await readJson(request);
+        // The link is a short-lived credential: returned once to the authenticated caller, never persisted or logged.
+        const link = await instabox.desktopStreamUrl(machineId, { viewOnly: input.viewOnly === true, ttlSeconds: intIn(input.ttlSeconds, 60, 600, 600) });
+        return send(response, 200, link), true;
+      }
+      if (request.method === 'DELETE') {
+        await instabox.revokeStreamUrls(machineId);
+        return send(response, 200, { revoked: true }), true;
+      }
+    }
+    return false;
+  }
+
+  const handleCustomer = createCustomerRoutes({ pool, instabox, readJson, send, intIn, allowPaidPlan: env.INSTABOX_ALLOW_PAID_PLAN === 'true' });
+
+  const server = createServer(async (request, response) => {
+    const url = new URL(request.url || '/', 'http://localhost');
+    if (request.method === 'GET' && url.pathname === '/healthz') {
+      return send(response, 200, { ok: true, service: 'grixdroid-provider-pool' });
+    }
+    if (!authorized(request, token)) return send(response, 401, { error: 'Unauthorized.' });
+
+    try {
+      if (request.method === 'GET' && url.pathname === '/v1/providers') {
+        const nodes = await registry.listProviders();
+        return send(response, 200, {
+          configured: providers.map(({ id, enabled, health, maxConcurrent, maxSessionSeconds }) => ({ id, enabled, health, maxConcurrent, maxSessionSeconds })),
+          nodes,
+        });
+      }
+      if (url.pathname.startsWith('/v1/customer/instabox/') && await handleCustomer(request, url, response)) return;
+      if (url.pathname.startsWith('/v1/instabox/') && await handleInstaBox(request, url, response)) return;
+      if (request.method === 'POST' && url.pathname === '/v1/provision') {
+        const input = await readJson(request);
+        const result = await pool.provision(input);
+        return send(response, 202, result);
+      }
+      if (request.method === 'POST' && url.pathname === '/v1/readiness') {
+        const input = await readJson(request);
+        const result = await pool.markReady(input.providerId, input.externalId, input.handshake || {});
+        return send(response, 200, result);
+      }
+      if (request.method === 'POST' && url.pathname === '/v1/unhealthy') {
+        const input = await readJson(request);
+        const result = await pool.markUnhealthy(input.providerId, input.externalId, input.reason);
+        return send(response, 200, result);
+      }
+      if (request.method === 'POST' && url.pathname === '/v1/lifecycle') {
+        const input = await readJson(request);
+        const result = await pool.lifecycle(input.providerId, input.externalId, input.action);
+        return send(response, 200, result);
+      }
+      if (request.method === 'POST' && url.pathname === '/v1/sweep-expired') {
+        const result = await pool.sweepExpired();
+        return send(response, 200, { expired: result });
+      }
+      return send(response, 404, { error: 'Not found.' });
+    } catch (error) {
+      // Log only the message and code: never the request, headers, provider bodies or stream links.
+      logger.error?.('[grixdroid-provider-pool]', error.code || 'ERROR', String(error.message || '').slice(0, 300));
+      const status = error.status || (error.code === 'NO_ELIGIBLE_PROVIDER' ? 409 : 400);
+      // Provider error bodies are not forwarded: only the message, code and retry hints.
+      return send(response, status, {
+        error: error.message || 'Provider operation failed.', code: error.code || 'PROVIDER_ERROR',
+        ...(error.retryAfterSeconds ? { retryAfterSeconds: error.retryAfterSeconds } : {}),
+        ...(error.plan ? { plan: error.plan } : {}),
+      });
+    }
+  });
+
+  return { server, providers };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const { server, providers } = createProviderService();
+  server.listen(PORT, HOST, () => {
+    console.log('GRIXDroid provider pool listening on ' + HOST + ':' + PORT + '; configured providers: ' + providers.length);
+  });
+  const shutdown = () => server.close(() => process.exit(0));
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
+}

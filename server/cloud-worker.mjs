@@ -12,6 +12,44 @@ import { fileURLToPath } from 'node:url';
 
 const execFileAsync = promisify(execFile);
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Do not force-kill Android Emulator during a normal stop: it may still be flushing
+// userdata or writing the AVD snapshot. A timed-out shutdown stays visibly stopping.
+export async function waitForChildExit(child, timeoutMs = 60_000) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return true;
+  const timeout = Number.isFinite(Number(timeoutMs)) ? Math.max(0, Number(timeoutMs)) : 60_000;
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (exited) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      child.removeListener('exit', onExit);
+      resolve(exited);
+    };
+    const onExit = () => finish(true);
+    const timer = setTimeout(() => finish(false), timeout);
+    child.once('exit', onExit);
+    if (child.exitCode !== null || child.signalCode !== null) finish(true);
+  });
+}
+
+export async function waitForDeviceDisconnect(isConnected, timeoutMs = 60_000, intervalMs = 500) {
+  if (typeof isConnected !== 'function') throw new TypeError('A device connection check is required.');
+  const timeout = Number.isFinite(Number(timeoutMs)) ? Math.max(0, Number(timeoutMs)) : 60_000;
+  const interval = Number.isFinite(Number(intervalMs)) ? Math.max(1, Number(intervalMs)) : 500;
+  const deadline = Date.now() + timeout;
+  while (true) {
+    try {
+      if (!(await isConnected())) return true;
+    } catch {
+      return true;
+    }
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) return false;
+    await delay(Math.min(interval, remaining));
+  }
+}
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const FDROID_CLIENT_URL = 'https://f-droid.org/F-Droid.apk';
 const FDROID_CLIENT_CERT_SHA256 = '43238d512c1e5eb2d6569f4a3afbf5523418b82e0a3ed1552770abb9a9c9ccab';
@@ -740,21 +778,45 @@ async function stopDevice(config, meta) {
   if (meta.state === 'stopped') return;
   await stopWebRTCStream(config, meta);
   await finishDeviceSession(config, meta, 'expired');
+
+  // Publish a transitional state before asking Android to stop. A device is not
+  // "stopped" until both the emulator process and its ADB transport have exited.
   meta.expectedStop = true;
-  await adb(config, meta.serial, ['emu', 'kill'], { timeout: 10000 }).catch(() => {
-    if (meta.process && meta.process.exitCode === null) meta.process.kill('SIGTERM');
-  });
+  meta.state = 'stopping';
+  await persistMeta(meta);
+
   const child = meta.process;
-  if (child && child.exitCode === null) {
-    await Promise.race([
-      new Promise((resolve) => child.once('exit', resolve)),
-      delay(15000),
-    ]);
-    if (child.exitCode === null) child.kill('SIGTERM');
+  let shutdownCommandError = null;
+  try {
+    await adb(config, meta.serial, ['emu', 'kill'], { timeout: 10000 });
+  } catch (error) {
+    // ADB can report an error after the emulator has already gone offline.
+    // The process/transport checks below decide whether shutdown completed.
+    shutdownCommandError = error;
   }
+
+  const [processExited, deviceDisconnected] = await Promise.all([
+    waitForChildExit(child, 60_000),
+    waitForDeviceDisconnect(async () => {
+      const state = await adb(config, meta.serial, ['get-state'], { timeout: 4000 });
+      return String(state.stdout).trim() === 'device';
+    }, 60_000, 500),
+  ]);
+
+  if (!processExited || !deviceDisconnected) {
+    meta.state = 'stopping';
+    meta.lastError = 'Android Emulator did not complete a graceful shutdown within 60 seconds. It was not force-killed; retry stop after the emulator has finished saving its data.';
+    if (shutdownCommandError) meta.lastError += ' ADB shutdown command: ' + shutdownCommandError.message;
+    await persistMeta(meta);
+    const error = new Error(meta.lastError);
+    error.statusCode = 504;
+    throw error;
+  }
+
   meta.process = null;
   meta.state = 'stopped';
   meta.expectedStop = false;
+  delete meta.lastError;
   await persistMeta(meta);
   await callRpc(config, 'grixdroid_set_device_state', {
     p_device_id: meta.cloudDeviceId,
@@ -1162,6 +1224,7 @@ async function handleRequest(req, res, config, token, instances) {
   if (!meta) return sendJson(res, 404, { error: 'Device is not assigned to this worker.' });
 
   if (req.method === 'POST' && action === 'start') {
+    if (meta.state === 'stopping') return sendJson(res, 409, { error: 'Android is still shutting down. Retry after the device reports stopped.' });
     if (meta.state === 'running') return sendJson(res, 200, { device: publicDevice(meta) });
     await startExisting(config, meta);
     await persistMeta(meta);

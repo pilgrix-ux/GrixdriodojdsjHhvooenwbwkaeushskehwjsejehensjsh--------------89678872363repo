@@ -1,0 +1,342 @@
+import './instabox-devices.css';
+import {
+  InstaBoxApiError, createInstaBoxClient, creationNote, failedCheckLabels, formatCountdown, safeStreamUrl, secondsUntil, stateLabel,
+  type InstaBoxDevice, type InstaBoxFacts, type InstaBoxLifecycle, type InstaBoxPlan,
+} from './instabox-api';
+
+type Options = {
+  getToken: () => Promise<string>;
+  notify?: (message: string, kind: 'info' | 'success' | 'error') => void;
+};
+
+export type InstaBoxSection = { reload: () => Promise<void>; clear: () => void };
+
+const ACTION_LABELS: Record<string, string> = {
+  verify: 'Verify now', start: 'Start', resume: 'Resume', pause: 'Pause', stop: 'Stop', reconcile: 'Sync status', open: 'Open phone',
+};
+const MAX_AUTO_VERIFY_ROUNDS = 8;
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+function newRequestId(): string {
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  return 'web-' + Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Mounts the InstaBox section. It is a separate list: InstaBox phones are never mixed into the worker queue. */
+export function mountInstaBoxSection(root: HTMLElement, options: Options): InstaBoxSection {
+  const client = createInstaBoxClient({ getToken: options.getToken });
+  root.classList.add('grix-instabox');
+  root.hidden = true;
+
+  const heading = el('div', 'grix-instabox-heading');
+  const headingCopy = el('div');
+  headingCopy.append(
+    el('span', 'grix-instabox-kicker', 'INSTABOX ANDROID'),
+    el('h3', '', 'Android 14 cloud phone'),
+    el('p', '', 'A generic Android 14 image you can open in the browser, not a specific handset model.'),
+  );
+  const headingActions = el('div', 'grix-instabox-actions');
+  const refreshButton = el('button', 'grix-cloud-secondary', 'Refresh');
+  refreshButton.type = 'button';
+  const createButton = el('button', 'grix-cloud-primary', 'Create Android 14 phone');
+  createButton.type = 'button';
+  createButton.disabled = true;
+  headingActions.append(refreshButton, createButton);
+  heading.append(headingCopy, headingActions);
+
+  const facts = el('ul', 'grix-instabox-facts');
+  const limits = el('p', 'grix-instabox-limits');
+  const creation = el('p', 'grix-instabox-creation');
+  const status = el('div', 'grix-instabox-status');
+  status.setAttribute('role', 'status');
+  const list = el('div', 'grix-instabox-list');
+  const viewer = el('div', 'grix-instabox-viewer');
+  viewer.hidden = true;
+  root.append(heading, facts, limits, creation, status, list, viewer);
+
+  let plan: InstaBoxPlan | null = null;
+  let platformFacts: InstaBoxFacts | null = null;
+  let devices: InstaBoxDevice[] = [];
+  let loaded = false;
+  let generation = 0; // bumps on clear(): stale responses and loops from a previous account are dropped
+  let busyId: string | null = null;
+  let creating = false;
+  const verifying = new Set<string>();
+  let streamTimer: number | null = null;
+  let openDeviceId: string | null = null;
+
+  function notify(message: string, kind: 'info' | 'success' | 'error' = 'info'): void {
+    options.notify?.(message, kind);
+  }
+
+  function errorText(error: unknown): string {
+    if (error instanceof InstaBoxApiError) return error.message;
+    return error instanceof Error && error.message ? error.message : 'Something went wrong. Try again.';
+  }
+
+  function setStatus(message: string, kind: 'loading' | 'error' | 'info' = 'info'): void {
+    status.textContent = message;
+    status.className = 'grix-instabox-status ' + kind;
+    status.hidden = !message;
+  }
+
+  function renderFacts(): void {
+    const info = platformFacts;
+    const items = [
+      'Generic Android ' + (info?.androidVersion || '14'),
+      (info?.architecture || 'x86_64') + ' only',
+      info?.googlePlayServices === false || !info ? 'No Google Play or Google services' : 'Google services available',
+      (info?.rendering === 'software' || !info ? 'Software graphics' : info.rendering),
+    ];
+    facts.replaceChildren(...items.map((text) => el('li', '', text)));
+    const runMinutes = Math.round((info?.freePlan.initialRunSeconds || 7200) / 60);
+    const idleMinutes = Math.round((info?.freePlan.idlePauseSeconds || 1800) / 60);
+    limits.textContent = 'Free plan: one phone, ' + Math.round(runMinutes / 60) + '-hour maximum run, paused after ' + idleMinutes + ' minutes idle. Not available 24/7.';
+    creation.textContent = creationNote(plan);
+    createButton.disabled = !plan?.canCreate || creating;
+    createButton.title = plan?.canCreate ? '' : creationNote(plan);
+  }
+
+  function stopStream(revoke: boolean): void {
+    if (streamTimer !== null) window.clearInterval(streamTimer);
+    streamTimer = null;
+    const id = openDeviceId;
+    openDeviceId = null;
+    viewer.replaceChildren();
+    viewer.hidden = true;
+    // The link is a short-lived credential: it lives only in the iframe and is dropped here.
+    if (revoke && id) void client.revokeStream(id).catch(() => undefined);
+  }
+
+  async function openPhone(device: InstaBoxDevice): Promise<void> {
+    const run = generation;
+    busyId = device.id;
+    renderDevices();
+    try {
+      const link = await client.stream(device.id);
+      if (run !== generation) return;
+      const url = safeStreamUrl(link.url);
+      if (!url) throw new InstaBoxApiError(502, 'bad_link', 'InstaBox returned an unusable screen link. Try again.');
+      showViewer(device, url, link.expiresAt);
+      notify('', 'info');
+    } catch (error) {
+      if (run !== generation) return;
+      notify(errorText(error), 'error');
+      if (error instanceof InstaBoxApiError && (error.code === 'DEVICE_NOT_READY' || error.status === 404)) await reload();
+    } finally {
+      if (run === generation) { busyId = null; renderDevices(); }
+    }
+  }
+
+  function showViewer(device: InstaBoxDevice, url: string, expiresAt: string | null): void {
+    stopStream(false);
+    openDeviceId = device.id;
+    viewer.hidden = false;
+    const bar = el('div', 'grix-instabox-viewer-bar');
+    const title = el('strong', '', device.name);
+    const countdown = el('span', 'grix-instabox-countdown');
+    const newLink = el('button', 'grix-cloud-secondary', 'New link');
+    newLink.type = 'button';
+    const close = el('button', 'grix-cloud-secondary', 'Close');
+    close.type = 'button';
+    bar.append(title, countdown, newLink, close);
+    const frame = el('iframe', 'grix-instabox-frame');
+    frame.title = 'Android 14 phone, ' + device.name;
+    frame.referrerPolicy = 'no-referrer';
+    frame.allow = 'clipboard-read; clipboard-write; fullscreen';
+    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock');
+    frame.src = url;
+    viewer.replaceChildren(bar, frame);
+    newLink.addEventListener('click', () => { void openPhone(device); });
+    close.addEventListener('click', () => stopStream(true));
+    const tick = (): void => {
+      const left = secondsUntil(expiresAt);
+      if (left === null) { countdown.textContent = 'Screen link is short-lived.'; return; }
+      if (left <= 0) {
+        // Expired: drop the iframe and its link, keep the bar so a new link is one click away.
+        frame.removeAttribute('src');
+        frame.remove();
+        countdown.textContent = 'Screen link expired. Get a new link to continue.';
+        if (streamTimer !== null) window.clearInterval(streamTimer);
+        streamTimer = null;
+        return;
+      }
+      countdown.textContent = 'Screen link expires in ' + formatCountdown(left);
+    };
+    tick();
+    streamTimer = window.setInterval(tick, 1000);
+  }
+
+  async function runAction(device: InstaBoxDevice, action: string): Promise<void> {
+    if (action === 'open') return openPhone(device);
+    const run = generation;
+    busyId = device.id;
+    renderDevices();
+    try {
+      if (action === 'verify') {
+        await autoVerify(device.id, true);
+        return;
+      }
+      if (action === 'stop' || action === 'pause') { if (openDeviceId === device.id) stopStream(false); }
+      await client.lifecycle(device.id, action as InstaBoxLifecycle);
+      if (run !== generation) return;
+      await refreshDevices();
+      notify(action === 'start' || action === 'resume' ? 'Starting. The phone shows as verified only after the checks pass.' : 'Done.', 'success');
+      if (action === 'start' || action === 'resume') void autoVerify(device.id, false);
+    } catch (error) {
+      if (run !== generation) return;
+      notify(errorText(error), 'error');
+      await refreshDevices().catch(() => undefined);
+    } finally {
+      if (run === generation) { busyId = null; renderDevices(); }
+    }
+  }
+
+  /** Runs the server-side readiness checks until they pass, the phone stops being "starting", or the rounds run out. */
+  async function autoVerify(id: string, announce: boolean): Promise<void> {
+    if (verifying.has(id)) return;
+    const run = generation;
+    verifying.add(id);
+    renderDevices();
+    try {
+      for (let round = 0; round < MAX_AUTO_VERIFY_ROUNDS; round += 1) {
+        const result = await client.verify(id);
+        if (run !== generation) return;
+        devices = devices.map((d) => (d.id === id ? result.device : d));
+        renderDevices();
+        if (result.ready) { if (announce || round > 0) notify('The phone passed every check and is ready to open.', 'success'); return; }
+        if (result.device.state !== 'provisioning') return;
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 3000));
+        if (run !== generation) return;
+      }
+      notify('The phone is still starting. Use Verify now again in a minute.', 'info');
+    } catch (error) {
+      if (run === generation) notify(errorText(error), 'error');
+    } finally {
+      verifying.delete(id);
+      if (run === generation) renderDevices();
+    }
+  }
+
+  function renderDevices(): void {
+    if (!loaded) return;
+    if (!devices.length) {
+      const empty = el('div', 'grix-cloud-empty', plan?.canCreate
+        ? 'No Android 14 phone yet. Create one to open it here.'
+        : 'No Android 14 phone on this account. ' + creationNote(plan));
+      list.replaceChildren(empty);
+      return;
+    }
+    list.replaceChildren(...devices.map((device) => {
+      const card = el('article', 'grix-instabox-card');
+      const top = el('div', 'grix-instabox-card-top');
+      const name = el('strong', '', device.name);
+      const pill = el('span', 'grix-instabox-pill grix-instabox-pill-' + (device.verified ? 'ready' : device.state), stateLabel(device));
+      top.append(name, pill);
+      const meta = el('p', 'grix-instabox-meta', 'Android ' + device.platform.android + ' · ' + device.platform.architecture + ' · No Google Play · Software graphics');
+      card.append(top, meta);
+      const left = device.verified ? secondsUntil(device.sessionExpiresAt) : null;
+      if (left !== null) card.append(el('p', 'grix-instabox-meta', left > 0 ? 'Run ends in about ' + Math.max(1, Math.round(left / 60)) + ' min, or earlier after 30 idle minutes.' : 'The run limit has passed. Sync status to refresh.'));
+      const failed = failedCheckLabels(device.failedChecks);
+      if (device.state === 'unhealthy' || (!device.verified && failed.length)) {
+        card.append(el('p', 'grix-instabox-warning', failed.length ? 'Last check failed: ' + failed.join(', ') + '.' : 'The last check failed.'));
+      }
+      if (verifying.has(device.id)) card.append(el('p', 'grix-instabox-meta', 'Checking boot, ADB, storage and live screen. This can take a minute or two.'));
+      const row = el('div', 'grix-instabox-card-actions');
+      for (const action of device.actions) {
+        const label = ACTION_LABELS[action];
+        if (!label) continue;
+        const button = el('button', action === 'open' ? 'grix-cloud-primary' : 'grix-cloud-secondary', label);
+        button.type = 'button';
+        button.disabled = busyId === device.id || (verifying.has(device.id) && action !== 'open');
+        button.addEventListener('click', () => { void runAction(device, action); });
+        row.append(button);
+      }
+      card.append(row);
+      return card;
+    }));
+  }
+
+  async function refreshDevices(): Promise<void> {
+    const run = generation;
+    const [usage, listed] = await Promise.all([client.usage(), client.listDevices()]);
+    if (run !== generation) return;
+    plan = usage.plan;
+    platformFacts = usage.facts;
+    devices = listed.devices;
+    loaded = true;
+    renderFacts();
+    renderDevices();
+  }
+
+  async function reload(): Promise<void> {
+    const run = generation;
+    root.hidden = false;
+    if (!loaded) setStatus('Loading your Android 14 phones…', 'loading');
+    refreshButton.disabled = true;
+    try {
+      await refreshDevices();
+      if (run !== generation) return;
+      setStatus('');
+      for (const device of devices) if (device.state === 'provisioning' && !verifying.has(device.id)) void autoVerify(device.id, false);
+    } catch (error) {
+      if (run !== generation) return;
+      if (error instanceof InstaBoxApiError && (error.code === 'not_configured' || error.code === 'account_not_allowed')) {
+        // Private feature: accounts that are not allowlisted (or deployments without it) see no InstaBox section at all.
+        loaded = false;
+        list.replaceChildren();
+        setStatus('');
+        root.hidden = true;
+        createButton.disabled = true;
+        return;
+      }
+      setStatus(errorText(error) + ' Use Refresh to try again.', 'error');
+    } finally {
+      if (run === generation) refreshButton.disabled = false;
+    }
+  }
+
+  refreshButton.addEventListener('click', () => { void reload(); });
+  createButton.addEventListener('click', async () => {
+    if (!plan?.canCreate || creating) return;
+    const run = generation;
+    creating = true;
+    createButton.disabled = true;
+    notify('Creating your Android 14 phone…', 'info');
+    try {
+      const created = await client.createDevice(newRequestId());
+      if (run !== generation) return;
+      await refreshDevices();
+      notify('Phone created. It shows as verified only after boot, ADB, storage and screen checks pass.', 'success');
+      void autoVerify(created.device.id, false);
+    } catch (error) {
+      if (run === generation) { notify(errorText(error), 'error'); await refreshDevices().catch(() => undefined); }
+    } finally {
+      creating = false;
+      if (run === generation) renderFacts();
+    }
+  });
+
+  renderFacts();
+
+  return {
+    reload,
+    clear(): void {
+      generation += 1;
+      stopStream(false);
+      plan = null; platformFacts = null; devices = []; loaded = false; busyId = null; creating = false;
+      verifying.clear();
+      list.replaceChildren();
+      setStatus('');
+      root.hidden = true;
+      renderFacts();
+    },
+  };
+}

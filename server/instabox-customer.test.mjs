@@ -292,7 +292,7 @@ test('creation is refused unless the usage proves a zero-dollar Free plan with a
 // ---------------------------------------------------------------- lifecycle, stream, leaks
 
 test('owner lifecycle actions run against the provider and keep the owner binding', async (t) => {
-  const stack = await startStack(t, { nodes: [node(MACHINE_A, USER_A, 'ready', { session_expires_at: '2026-12-02T23:00:00Z' })] });
+  const stack = await startStack(t, { nodes: [node(MACHINE_A, USER_A, 'ready', { session_expires_at: '2099-01-01T00:00:00Z' })] });
   const pausedResponse = await stack.call('/devices/' + MACHINE_A + '/pause', { method: 'POST', body: {} });
   const paused = await pausedResponse.json();
   assert.equal(paused.device.state, 'paused');

@@ -910,3 +910,92 @@ body { background: #f7f8fc; color: var(--grix-ink); }
     transform:perspective(500px) rotateY(-5deg);
   }
 }
+
+/* Clean white Android workspace: keep the page white and remove expensive decoration. */
+html,
+body,
+#app,
+.grix-cloud-panel,
+.grix-workspace-shell,
+.grix-workspace-main,
+.grix-workspace-pages,
+.grix-workspace-page[data-page-panel="sandbox"] {
+  background: #fff !important;
+}
+body {
+  min-height: 100dvh;
+  padding: 0 !important;
+  color: #172033;
+}
+body::before { display: none !important; }
+#app {
+  display: block;
+  width: 100%;
+  min-height: 100dvh;
+}
+.grix-cloud-panel {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.grix-workspace-shell,
+.grix-workspace-main { min-height: 100dvh; }
+.grix-workspace-page[data-page-panel="sandbox"] {
+  width: 100% !important;
+  max-width: 900px !important;
+  margin: 0 auto !important;
+  padding: 12px 12px 24px !important;
+}
+.grix-appetize-stage {
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #fff !important;
+  box-shadow: none !important;
+}
+.grix-instabox-primary-device > .grix-instabox-viewer {
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #fff !important;
+  box-shadow: none !important;
+}
+.grix-instabox-primary-device .grix-instabox-screen-placeholder {
+  background: #fff !important;
+  border-color: #eceff3 !important;
+  box-shadow: none !important;
+}
+.grix-instabox-primary-device .grix-instabox-card {
+  border: 1px solid #edf0f3 !important;
+  border-radius: 12px !important;
+  background: #fff !important;
+  box-shadow: none !important;
+}
+.grix-cloud-viewer,
+.grix-cloud-viewer-shell,
+.grix-appetize-preview {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.grix-cloud-viewer { background: rgba(255,255,255,.96) !important; }
+
+/* Keep the embedded desktop responsive without animating layout or painting shadows. */
+.grix-instabox-primary-device .grix-instabox-frame {
+  display: block;
+  background: #000;
+  border: 0;
+  box-shadow: none !important;
+  contain: content;
+}
+.grix-workspace-shell *,
+.grix-cloud-panel *,
+.grix-appetize-stage *,
+.grix-instabox-primary-device * {
+  animation: none !important;
+  transition: none !important;
+}

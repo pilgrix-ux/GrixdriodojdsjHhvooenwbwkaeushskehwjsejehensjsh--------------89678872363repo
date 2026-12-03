@@ -196,6 +196,54 @@ export function createCustomerRoutes({ pool, instabox, readJson, send, intIn, al
     return true;
   }
 
+  function validateScreenInput(input) {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+      throw Object.assign(new Error('A screen input command is required.'), { status: 400, code: 'INVALID_SCREEN_INPUT' });
+    }
+    const coordinate = (value) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
+    if (input.type === 'tap') {
+      if (!coordinate(input.x) || !coordinate(input.y)) {
+        throw Object.assign(new Error('Tap coordinates must be between 0 and 1.'), { status: 400, code: 'INVALID_SCREEN_INPUT' });
+      }
+      return { type: 'tap', x: input.x, y: input.y };
+    }
+    if (input.type === 'swipe') {
+      if (![input.x, input.y, input.endX, input.endY].every(coordinate)) {
+        throw Object.assign(new Error('Swipe coordinates must be between 0 and 1.'), { status: 400, code: 'INVALID_SCREEN_INPUT' });
+      }
+      const durationMs = Math.max(100, Math.min(1000, Math.round(Number(input.durationMs) || 250)));
+      return { type: 'swipe', x: input.x, y: input.y, endX: input.endX, endY: input.endY, durationMs };
+    }
+    throw Object.assign(new Error('Only tap and swipe screen input is supported.'), { status: 400, code: 'INVALID_SCREEN_INPUT' });
+  }
+
+  // Mobile browsers can synthesize mouse clicks after touch input in embedded desktop viewers.
+  // Send one validated Android input event directly over ADB instead of passing the touch through
+  // the remote desktop's mouse layer. The InstaBox display is pinned to 480x854 on stream open.
+  async function injectScreenInput(machineId, input) {
+    const normalized = validateScreenInput(input);
+    const width = 480;
+    const height = 854;
+    const px = (value, size) => Math.max(0, Math.min(size - 1, Math.round(value * size)));
+    const x = px(normalized.x, width);
+    const y = px(normalized.y, height);
+    const serial = 'serial="$(adb devices | awk \'NR>1 && $2=="device" && $1=="emulator-5554" {print $1; exit}\')"; ' +
+      '[ -n "$serial" ] || serial="$(adb devices | awk \'NR>1 && $2=="device" {print $1; exit}\')"; ' +
+      '[ -n "$serial" ] || { echo "ANDROID_ADB_DEVICE_NOT_FOUND" >&2; exit 71; }; ';
+    const action = normalized.type === 'tap'
+      ? 'adb -s "$serial" shell input tap ' + x + ' ' + y
+      : 'adb -s "$serial" shell input swipe ' + x + ' ' + y + ' ' +
+        px(normalized.endX, width) + ' ' + px(normalized.endY, height) + ' ' + normalized.durationMs;
+    const result = await instabox.exec(machineId, 'set -eu; ' + serial + action, { timeoutSeconds: 8 });
+    if (result?.timedOut || result?.exitCode !== 0) {
+      const detail = String(result?.stderr || result?.stdout || '');
+      throw Object.assign(new Error(detail.includes('ANDROID_ADB_DEVICE_NOT_FOUND')
+        ? 'The Android screen is not connected to ADB yet. Reopen the phone and retry.'
+        : 'The Android touch input could not be delivered.'), { status: 502, code: 'ANDROID_INPUT_FAILED' });
+    }
+    return { sent: true, type: normalized.type };
+  }
+
   async function launchWebApp(machineId, appId) {
     const app = WEB_APPS[appId];
     if (!app) throw Object.assign(new Error('Choose an app from the supported web-app list.'), { status: 400, code: 'WEB_APP_NOT_ALLOWED' });
@@ -263,6 +311,15 @@ export function createCustomerRoutes({ pool, instabox, readJson, send, intIn, al
     if (!match) return false;
     const [, machineId, action] = match;
     const node = await ownedNode(ownerId, machineId);
+
+    if (request.method === 'POST' && action === 'input') {
+      if (!LIVE_STATES.has(node.node_state)) {
+        throw Object.assign(new Error('The phone must be running and verified before sending touch input.'), { status: 409, code: 'DEVICE_NOT_READY' });
+      }
+      const sent = await injectScreenInput(machineId, await readJson(request));
+      send(response, 200, sent);
+      return true;
+    }
 
     if (request.method === 'POST' && action === 'launch') {
       if (!LIVE_STATES.has(node.node_state)) {

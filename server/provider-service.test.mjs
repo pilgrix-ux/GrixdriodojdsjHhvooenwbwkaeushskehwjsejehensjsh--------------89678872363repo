@@ -218,12 +218,12 @@ test('provider service provisions Nredroid only when the enrolled host reports h
   const call = (path, body) => fetch(base + path, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
   online = false;
-  const offline = await call('/v1/provision', { providerId: 'nredroid', requestId: 'offline' });
+  const offline = await call('/v1/nredroid/devices', { requestId: 'offline' });
   assert.equal(offline.status, 409);
   assert.equal(nodes.length, 0);
 
   online = true;
-  const created = await call('/v1/provision', { providerId: 'nredroid', requestId: 'online', androidVersion: '14' });
+  const created = await call('/v1/nredroid/devices', { requestId: 'online', androidVersion: '14' });
   assert.equal(created.status, 202);
   const body = await created.json();
   assert.equal(body.providerId, 'nredroid');

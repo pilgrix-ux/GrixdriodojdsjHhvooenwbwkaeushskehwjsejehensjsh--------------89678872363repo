@@ -179,6 +179,7 @@ export class InstaBoxAdapter {
   interactiveAndroid = true;
   persistentStorage = true;
   supportsPause = true;
+  supportsBrowserStreaming = true;
   androidVersions = ['14'];
   architecture = 'x86_64';
   googlePlayServices = false;

@@ -179,6 +179,7 @@ export class InstaBoxAdapter {
   interactiveAndroid = true;
   persistentStorage = true;
   supportsPause = true;
+  supportsBrowserStreaming = true;
   androidVersions = ['14'];
   architecture = 'x86_64';
   googlePlayServices = false;
@@ -412,11 +413,67 @@ export class GitHubEmulyAdapter {
   }
 }
 
+/** Nredroid runs on a separately enrolled Linux host; this adapter never provisions cloud compute. */
+export class NredroidAgentAdapter {
+  id = 'nredroid';
+  kind = 'nredroid-container-host';
+  interactiveAndroid = true;
+  persistentStorage = true;
+  supportsPause = true;
+  supportsBrowserStreaming = false;
+  maxSessionSeconds = 5 * 60 * 60;
+  androidVersions = ['14', '15', '16', '17'];
+
+  constructor({ agentUrl = process.env.GRIXDROID_NREDROID_AGENT_URL, token = process.env.GRIXDROID_NREDROID_AGENT_TOKEN, fetchImpl } = {}) {
+    this.agentUrl = (agentUrl || '').replace(/\/+$/, '');
+    this.token = token;
+    this.fetchImpl = fetchImpl;
+  }
+
+  call(path, options = {}) {
+    required(this.agentUrl, 'GRIXDROID_NREDROID_AGENT_URL');
+    return request(this.agentUrl + path, {
+      token: required(this.token, 'GRIXDROID_NREDROID_AGENT_TOKEN'),
+      fetchImpl: this.fetchImpl,
+      timeoutMs: options.timeoutMs || DEFAULT_TIMEOUT_MS,
+      method: options.method || 'GET',
+      ...(options.body === undefined ? {} : { body: options.body }),
+    });
+  }
+
+  async health() { return this.call('/api/v1/health', { timeoutMs: 10000 }); }
+  async listDevices() { return this.call('/api/v1/devices'); }
+  async create({ deviceId, metadata = {} } = {}) {
+    const result = await this.call('/api/v1/devices', {
+      method: 'POST',
+      body: { deviceId: String(deviceId || randomUUID()), androidVersion: String(metadata.androidVersion || '14') },
+      timeoutMs: 120000,
+    });
+    return { externalId: result.id, state: result.state || 'starting', raw: result };
+  }
+  async getMachine(id) { return this.call('/api/v1/devices/' + encodeURIComponent(id)); }
+  async verify(id) { return this.call('/api/v1/devices/' + encodeURIComponent(id) + '/verify', { method: 'POST', body: {}, timeoutMs: 60000 }); }
+  async start(id) { return this.call('/api/v1/devices/' + encodeURIComponent(id) + '/start', { method: 'POST', body: {} }); }
+  async pause(id) { return this.call('/api/v1/devices/' + encodeURIComponent(id) + '/pause', { method: 'POST', body: {} }); }
+  async resume(id) { return this.call('/api/v1/devices/' + encodeURIComponent(id) + '/resume', { method: 'POST', body: {} }); }
+  async stop(id) { return this.call('/api/v1/devices/' + encodeURIComponent(id) + '/stop', { method: 'POST', body: {} }); }
+  async delete(id) { return this.call('/api/v1/devices/' + encodeURIComponent(id) + '/delete', { method: 'DELETE' }); }
+
+  static nodeStateFor(state) {
+    if (state === 'running') return 'provisioning';
+    if (state === 'paused') return 'paused';
+    if (state === 'exited' || state === 'stopped') return 'stopped';
+    if (state === 'dead') return 'unhealthy';
+    return 'unknown';
+  }
+}
+
 export function createProviderAdapters(options = {}) {
   return [
     new FreestyleAdapter(options.freestyle),
     new InstaBoxAdapter(options.instabox),
     new GratisVpsAgentAdapter(options.gratisvps),
     new GitHubEmulyAdapter(options.emuly),
+    new NredroidAgentAdapter(options.nredroid),
   ];
 }

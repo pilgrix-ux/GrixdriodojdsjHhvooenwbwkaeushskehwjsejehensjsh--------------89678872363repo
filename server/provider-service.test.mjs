@@ -169,3 +169,90 @@ test('provider service accepts a server-only Supabase secret key without a legac
     logger: { error() {} },
   }));
 });
+
+const nredroidConfig = JSON.stringify([{
+  id: 'nredroid', enabled: true, health: 'healthy', maxConcurrent: 2, maxSessionSeconds: 18000,
+  vcpusPerDevice: 2, memoryGibPerDevice: 3, monthlyVcpuHours: 100, monthlyMemoryGibHours: 100,
+  remainingVcpuHours: 100, remainingMemoryGibHours: 100,
+}]);
+
+test('Nredroid provider config requires an enrolled agent and accepts its provider id', () => {
+  assert.throws(() => parseProviderConfig(nredroidConfig, {}), /NREDROID_AGENT_URL/);
+  assert.doesNotThrow(() => parseProviderConfig(nredroidConfig, {
+    GRIXDROID_NREDROID_AGENT_URL: 'http://worker.internal:8091',
+    GRIXDROID_NREDROID_AGENT_TOKEN: 'a-secret-token-that-is-long-enough-to-use',
+  }));
+});
+
+test('provider service provisions Nredroid only when the enrolled host reports healthy', async (t) => {
+  const nodes = [];
+  const registry = {
+    async listProviders() { return nodes; },
+    async upsertProviderNode(row) {
+      const node = { provider_id: row.providerId, external_id: row.externalId, label: row.label, node_state: row.state,
+        session_expires_at: row.sessionExpiresAt, capabilities: row.capabilities, resource_snapshot: row.resourceSnapshot };
+      const index = nodes.findIndex((n) => n.provider_id === row.providerId && n.external_id === row.externalId);
+      if (index < 0) nodes.push(node); else nodes[index] = node;
+      return node;
+    },
+    async recordUsage() {},
+  };
+  let online = true;
+  const adapter = {
+    id: 'nredroid', kind: 'nredroid-container-host', interactiveAndroid: true, persistentStorage: true,
+    maxSessionSeconds: 18000, androidVersions: ['14', '15', '16', '17'],
+    async health() { return { ok: online, host: { cpuCount: 8 } }; },
+    async listDevices() { return { devices: [] }; },
+    async getMachine(id) { return { id, state: 'running' }; },
+    async create() { return { externalId: 'nr_12345678-1234-4234-8234-123456789abc', state: 'starting' }; },
+    async verify() { return { ready: true, failed: [], checks: {}, handshake: { bootCompleted: true, adbHealthy: true, storageMounted: true, streamingHealthy: true, androidVersion: '14' } }; },
+    async start() {}, async pause() {}, async resume() {}, async stop() {},
+  };
+  const nEnv = { ...env, PROVIDER_POOL_CONFIG_JSON: nredroidConfig,
+    GRIXDROID_NREDROID_AGENT_URL: 'http://worker.internal:8091',
+    GRIXDROID_NREDROID_AGENT_TOKEN: 'a-secret-token-that-is-long-enough-to-use' };
+  const { server } = createProviderService({ env: nEnv, adapters: [adapter], registry, logger: { error() {} } });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const call = (path, body) => fetch(base + path, { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+  online = false;
+  const offline = await call('/v1/nredroid/devices', { requestId: 'offline' });
+  assert.equal(offline.status, 409);
+  assert.equal(nodes.length, 0);
+
+  online = true;
+  const created = await call('/v1/nredroid/devices', { requestId: 'online', androidVersion: '14' });
+  assert.equal(created.status, 202);
+  const body = await created.json();
+  assert.equal(body.providerId, 'nredroid');
+  assert.equal(body.state, 'provisioning');
+  assert.equal(nodes[0].node_state, 'provisioning');
+
+  const health = await fetch(base + '/v1/nredroid/health', { headers: auth });
+  assert.equal(health.status, 200);
+  assert.equal((await health.json()).ok, true);
+  const list = await fetch(base + '/v1/nredroid/devices', { headers: auth });
+  assert.equal(list.status, 200);
+  assert.deepEqual(await list.json(), { devices: [] });
+
+  const verify = await fetch(base + '/v1/nredroid/devices/' + body.externalId + '/verify', {
+    method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: '{}',
+  });
+  assert.equal(verify.status, 200);
+  const verification = await verify.json();
+  assert.equal(verification.ready, false);
+  assert.ok(verification.failed.includes('streamingHealthy'));
+  assert.equal(nodes[0].node_state, 'provisioning', 'missing stream support must not destroy the running container');
+
+  const ready = await call('/v1/readiness', { providerId: 'nredroid', externalId: body.externalId, handshake: {
+    bootCompleted: true, adbHealthy: true, storageMounted: true, streamingHealthy: true, androidVersion: '14',
+  } });
+  assert.equal(ready.status, 503);
+  assert.equal((await ready.json()).code, 'NREDROID_STREAM_ADAPTER_NOT_READY');
+  assert.equal(nodes[0].node_state, 'provisioning');
+  const stream = await fetch(base + '/v1/nredroid/devices/' + body.externalId + '/stream', { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: '{}' });
+  assert.equal(stream.status, 503);
+  assert.equal((await stream.json()).code, 'NREDROID_STREAM_GATEWAY_NOT_READY');
+});

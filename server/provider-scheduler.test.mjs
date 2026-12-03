@@ -43,3 +43,9 @@ test('five-hour session reserves 20 vCPU-hours and 40 GiB-hours on 4/8 VM', () =
   assert.equal(reservation.vcpuHours, 20);
   assert.equal(reservation.memoryGibHours, 40);
 });
+
+test('does not schedule Nredroid for browser sessions until its stream adapter is verified', () => {
+  const nredroid = { ...base, id: 'nredroid', supportsBrowserStreaming: false };
+  assert.equal(providerCanServe(nredroid, makeSessionRequest()).reason, 'browser_streaming_unavailable');
+  assert.equal(providerCanServe(nredroid, makeSessionRequest({ requiresBrowserStreaming: false })).ok, true);
+});

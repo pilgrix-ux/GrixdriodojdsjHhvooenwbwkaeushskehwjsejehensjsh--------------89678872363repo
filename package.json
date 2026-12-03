@@ -19,6 +19,7 @@
     "device:ddp-smoke": "node scripts/google-ddp-device-smoke.mjs",
     "device-worker:doctor": "node --env-file=.env.worker server/worker-doctor.mjs",
     "provider-service": "node server/provider-service.mjs",
+    "nredroid-agent": "node server/nredroid-worker-agent.mjs",
     "instabox:validate": "node scripts/instabox-validate.mjs"
   },
   "devDependencies": {

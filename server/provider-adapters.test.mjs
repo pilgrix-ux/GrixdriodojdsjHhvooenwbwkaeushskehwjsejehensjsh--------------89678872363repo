@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FreestyleAdapter, InstaBoxAdapter, GratisVpsAgentAdapter, GitHubEmulyAdapter } from './provider-adapters.mjs';
+import { FreestyleAdapter, InstaBoxAdapter, GratisVpsAgentAdapter, GitHubEmulyAdapter, NredroidAgentAdapter } from './provider-adapters.mjs';
 
 function fakeFetch(reply = { id: 'vm-1', state: 'running' }) {
   const calls = [];
@@ -153,4 +153,32 @@ test('GitHub Emuly is CI-only and cannot serve persistent interactive sessions',
   assert.equal(adapter.interactiveAndroid, false);
   assert.equal(adapter.persistentStorage, false);
   assert.equal(adapter.supportsPause, false);
+});
+
+test('Nredroid adapter talks only to an enrolled worker agent and preserves its host-owned storage', async () => {
+  const id = 'nr_12345678-1234-4234-8234-123456789abc';
+  const fake = routedFetch({
+    'GET /api/v1/health': { body: { ok: true, provider: 'nredroid', kernel: { binderfs: true }, gpu: false } },
+    'GET /api/v1/devices': { body: { devices: [{ id, state: 'running' }] } },
+    'POST /api/v1/devices': { status: 202, body: { id, state: 'starting' } },
+    ['GET /api/v1/devices/' + id]: { body: { id, state: 'running' } },
+    ['POST /api/v1/devices/' + id + '/verify']: { body: { ready: true, checks: { streamingHealthy: { ok: true } }, failed: [], handshake: { bootCompleted: true, adbHealthy: true, storageMounted: true, streamingHealthy: true, androidVersion: '14' } } },
+    ['POST /api/v1/devices/' + id + '/pause']: { body: { id, state: 'paused' } },
+    ['POST /api/v1/devices/' + id + '/resume']: { body: { id, state: 'running' } },
+    ['POST /api/v1/devices/' + id + '/stop']: { body: { id, state: 'exited' } },
+    ['DELETE /api/v1/devices/' + id + '/delete']: { body: { deleted: true, storagePreserved: true } },
+  });
+  const adapter = new NredroidAgentAdapter({ agentUrl: 'http://worker.internal:8091', token: 'worker-secret', fetchImpl: fake.fetchImpl });
+  assert.equal((await adapter.health()).ok, true);
+  assert.equal((await adapter.listDevices()).devices[0].id, id);
+  const created = await adapter.create({ deviceId: 'grix-device', metadata: { androidVersion: '14' } });
+  assert.equal(created.externalId, id);
+  assert.equal(fake.calls.find((call) => call.method === 'POST' && call.path === '/api/v1/devices').body.androidVersion, '14');
+  assert.equal((await adapter.verify(id)).ready, true);
+  await adapter.pause(id); await adapter.resume(id); await adapter.stop(id); await adapter.delete(id);
+  assert.ok(fake.calls.every((call) => call.headers.authorization === 'Bearer worker-secret'));
+  assert.equal(adapter.interactiveAndroid, true);
+  assert.equal(adapter.persistentStorage, true);
+  assert.equal(NredroidAgentAdapter.nodeStateFor('running'), 'provisioning');
+  assert.equal(NredroidAgentAdapter.nodeStateFor('paused'), 'paused');
 });

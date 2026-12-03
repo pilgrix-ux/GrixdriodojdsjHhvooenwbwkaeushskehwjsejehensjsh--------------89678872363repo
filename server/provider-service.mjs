@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createProviderAdapters, assessInstaBoxPlan, summarizeMachine, INSTABOX_ANDROID_FACTS } from './provider-adapters.mjs';
 import { checkInstaBoxAndroid } from './instabox-readiness.mjs';
+import { checkNredroidAndroid } from './nredroid-readiness.mjs';
 import { createCustomerRoutes } from './instabox-customer.mjs';
 import { DistributedProviderPool } from './provider-pool.mjs';
 import { ProviderRegistry } from './provider-registry.mjs';
@@ -26,7 +27,7 @@ export function parseProviderConfig(raw = process.env.PROVIDER_POOL_CONFIG_JSON 
   if (!Array.isArray(providers)) throw new Error('PROVIDER_POOL_CONFIG_JSON must be a JSON array.');
   const ids = new Set();
   for (const p of providers) {
-    if (!p || !['freestyle', 'instabox'].includes(p.id)) throw new Error('Only freestyle and instabox can be enabled for interactive Android.');
+    if (!p || !['freestyle', 'instabox', 'nredroid'].includes(p.id)) throw new Error('Unsupported provider id. Supported providers: freestyle, instabox and nredroid.');
     if (ids.has(p.id)) throw new Error('Duplicate provider configuration: ' + p.id);
     ids.add(p.id);
     for (const key of ['maxConcurrent', 'maxSessionSeconds', 'vcpusPerDevice', 'memoryGibPerDevice', 'monthlyVcpuHours', 'monthlyMemoryGibHours', 'remainingVcpuHours', 'remainingMemoryGibHours']) {
@@ -38,7 +39,10 @@ export function parseProviderConfig(raw = process.env.PROVIDER_POOL_CONFIG_JSON 
       if (Number(p.maxConcurrent) > INSTABOX_ANDROID_FACTS.freePlan.runningAtOnce) throw new Error('InstaBox maxConcurrent cannot exceed 1 on the Free plan (set INSTABOX_ALLOW_PAID_PLAN=true only for a paid plan).');
       if (Number(p.maxSessionSeconds) > INSTABOX_ANDROID_FACTS.freePlan.initialRunSeconds) throw new Error('InstaBox maxSessionSeconds cannot exceed 7200 on the Free plan.');
     }
-    if (p.enabled && p.id === 'freestyle' && !process.env.FREESTYLE_ANDROID_SNAPSHOT_ID) {
+    if (p.enabled && p.id === 'nredroid' && (!env.GRIXDROID_NREDROID_AGENT_URL || !env.GRIXDROID_NREDROID_AGENT_TOKEN)) {
+      throw new Error('GRIXDROID_NREDROID_AGENT_URL and GRIXDROID_NREDROID_AGENT_TOKEN are required before Nredroid can be enabled.');
+    }
+    if (p.enabled && p.id === 'freestyle' && !env.FREESTYLE_ANDROID_SNAPSHOT_ID) {
       throw new Error('FREESTYLE_ANDROID_SNAPSHOT_ID is required before Freestyle can be enabled.');
     }
   }
@@ -89,26 +93,41 @@ export function createProviderService({ env = process.env, logger = console, ada
   const adapters = injectedAdapters || createProviderAdapters({
     freestyle: { apiKey: env.FREESTYLE_API_KEY, snapshotId: env.FREESTYLE_ANDROID_SNAPSHOT_ID, fetchImpl },
     instabox: { apiKey: env.INSTABOX_API_KEY, allowPaidPlan: env.INSTABOX_ALLOW_PAID_PLAN === 'true', fetchImpl },
+    nredroid: { agentUrl: env.GRIXDROID_NREDROID_AGENT_URL, token: env.GRIXDROID_NREDROID_AGENT_TOKEN, fetchImpl },
   });
   const instabox = adapters.find((adapter) => adapter.id === 'instabox');
+  const nredroid = adapters.find((adapter) => adapter.id === 'nredroid');
   const pool = new DistributedProviderPool({
     adapters,
     registry,
-    readinessChecks: { instabox: checkInstaBoxAndroid },
+    readinessChecks: { instabox: checkInstaBoxAndroid, nredroid: checkNredroidAndroid },
     // Live occupancy comes from the registry; the configured number can only raise it, never hide a running device.
     providerSnapshots: async () => {
       const nodes = await registry.listProviders();
-      return providers.map((p) => {
+      return Promise.all(providers.map(async (p) => {
         const adapter = adapters.find((a) => a.id === p.id);
+        let liveHealth = p.health;
+        let host = null;
+        if (p.enabled && p.id === 'nredroid') {
+          try {
+            host = await adapter.health();
+            liveHealth = host?.ok === true ? 'healthy' : 'unhealthy';
+          } catch {
+            liveHealth = 'unhealthy';
+          }
+        }
         return {
           ...p,
+          health: liveHealth,
           // Capabilities are facts about the adapter; configuration may only withhold them, never grant them.
           interactiveAndroid: Boolean(adapter?.interactiveAndroid) && p.interactiveAndroid !== false,
           persistentStorage: Boolean(adapter?.persistentStorage) && p.persistentStorage !== false,
+          supportsBrowserStreaming: adapter?.supportsBrowserStreaming !== false,
           ...(adapter?.androidVersions ? { androidVersions: adapter.androidVersions } : {}),
+          ...(host ? { hostCapacity: host.host || null, hostKernel: host.kernel || null, hostGpu: host.gpu === true } : {}),
           running: Math.max(Number(p.running) || 0, nodes.filter((n) => n.provider_id === p.id && COUNTED_NODE_STATES.has(n.node_state)).length),
         };
-      });
+      }));
     },
   });
 
@@ -201,6 +220,61 @@ export function createProviderService({ env = process.env, logger = console, ada
     return false;
   }
 
+  async function handleNredroid(request, url, response) {
+    if (!nredroid) return false;
+    const path = url.pathname;
+    if (request.method === 'GET' && path === '/v1/nredroid/health') {
+      send(response, 200, await nredroid.health());
+      return true;
+    }
+    if (request.method === 'GET' && path === '/v1/nredroid/devices') {
+      send(response, 200, await nredroid.listDevices());
+      return true;
+    }
+    if (request.method === 'POST' && path === '/v1/nredroid/devices') {
+      const input = await readJson(request);
+      const sessionSeconds = intIn(input.sessionSeconds, 60, nredroid.maxSessionSeconds, nredroid.maxSessionSeconds);
+      send(response, 202, await pool.provision({ ...input, sessionSeconds, providerId: 'nredroid', requiresBrowserStreaming: false }));
+      return true;
+    }
+    const match = path.match(/^\/v1\/nredroid\/devices\/(nr_[a-f0-9-]{36})(?:\/(verify|start|pause|resume|stop|delete|stream))?$/i);
+    if (!match) return false;
+    const [, externalId, action] = match;
+    const node = await pool.findNode('nredroid', externalId);
+    if (!node) throw Object.assign(new Error('Nredroid device is not registered in GRIXDroid.'), { status: 404, code: 'NODE_NOT_REGISTERED' });
+    if (request.method === 'GET' && !action) {
+      send(response, 200, await nredroid.getMachine(externalId));
+      return true;
+    }
+    if (request.method === 'POST' && action === 'verify') {
+      const input = await readJson(request);
+      send(response, 200, await pool.verify('nredroid', externalId, {
+        timeoutMs: intIn(input.timeoutMs, 1000, 300000, 60000), failOpen: input.failOpen === true || nredroid.supportsBrowserStreaming !== true,
+      }));
+      return true;
+    }
+    if (request.method === 'POST' && ['start', 'pause', 'resume', 'stop'].includes(action)) {
+      send(response, 200, await pool.lifecycle('nredroid', externalId, action));
+      return true;
+    }
+    if (request.method === 'DELETE' && action === 'delete') {
+      const result = await nredroid.delete(externalId);
+      const disabled = await registry.upsertProviderNode({
+        providerId: 'nredroid', externalId, label: node.label, state: 'disabled',
+        sessionExpiresAt: node.session_expires_at, capabilities: node.capabilities,
+        resourceSnapshot: { ...node.resource_snapshot, containerRemoved: true, persistentStoragePreserved: true },
+      });
+      send(response, 200, { ...result, registryNode: disabled });
+      return true;
+    }
+    if (action === 'stream') {
+      const error = new Error('Nredroid browser streaming is not integrated yet. The Android container can run, but GRIXDroid will not claim the phone is browser-ready until its stream gateway is connected and verified.');
+      error.status = 503; error.code = 'NREDROID_STREAM_GATEWAY_NOT_READY';
+      throw error;
+    }
+    return false;
+  }
+
   const handleCustomer = createCustomerRoutes({ pool, instabox, readJson, send, intIn, allowPaidPlan: env.INSTABOX_ALLOW_PAID_PLAN === 'true' });
 
   const server = createServer(async (request, response) => {
@@ -212,17 +286,28 @@ export function createProviderService({ env = process.env, logger = console, ada
 
     try {
       if (request.method === 'GET' && url.pathname === '/v1/providers') {
-        const nodes = await registry.listProviders();
+        const [snapshots, nodes] = await Promise.all([pool.providerSnapshots(), registry.listProviders()]);
         return send(response, 200, {
-          configured: providers.map(({ id, enabled, health, maxConcurrent, maxSessionSeconds }) => ({ id, enabled, health, maxConcurrent, maxSessionSeconds })),
+          configured: snapshots.map(({ id, enabled, health, maxConcurrent, maxSessionSeconds, supportsBrowserStreaming, hostCapacity, hostKernel, hostGpu }) => ({
+            id, enabled, health, maxConcurrent, maxSessionSeconds, supportsBrowserStreaming,
+            ...(hostCapacity ? { hostCapacity } : {}),
+            ...(hostKernel ? { hostKernel } : {}),
+            ...(hostGpu !== undefined ? { hostGpu } : {}),
+          })),
           nodes,
         });
       }
       if (url.pathname.startsWith('/v1/customer/instabox/') && await handleCustomer(request, url, response)) return;
+      if (url.pathname.startsWith('/v1/nredroid/') && await handleNredroid(request, url, response)) return;
       if (url.pathname.startsWith('/v1/instabox/') && await handleInstaBox(request, url, response)) return;
       if (request.method === 'POST' && url.pathname === '/v1/provision') {
         const input = await readJson(request);
         const result = await pool.provision(input);
+        return send(response, 202, result);
+      }
+      if (request.method === 'POST' && url.pathname === '/v1/failover') {
+        const input = await readJson(request);
+        const result = await pool.failover(input);
         return send(response, 202, result);
       }
       if (request.method === 'POST' && url.pathname === '/v1/readiness') {

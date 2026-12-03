@@ -210,3 +210,38 @@ test('pool refuses to claim a CI worker can serve a persistent interactive phone
   });
   await assert.rejects(() => pool.provision(), { code: 'NO_ELIGIBLE_PROVIDER' });
 });
+
+test('failover provisions on a different provider and preserves the old persistent node without copying userdata', async () => {
+  const registry = fakeRegistry();
+  await registry.upsertProviderNode({
+    providerId: 'nredroid', externalId: 'nr_old', label: 'old Nredroid phone', state: 'ready',
+    sessionExpiresAt: new Date(Date.now() + 3600_000).toISOString(),
+    capabilities: { ownerId: '00000000-0000-4000-8000-000000000001', androidVersion: '14', deviceModel: 'generic_x86_64' },
+    resourceSnapshot: { disk: 'preserve-me' },
+  });
+  const calls = [];
+  const nredroid = {
+    id: 'nredroid', interactiveAndroid: true, persistentStorage: true,
+    async pause(id) { calls.push(['pause', id]); },
+  };
+  const instabox = {
+    id: 'instabox', interactiveAndroid: true, persistentStorage: true, maxSessionSeconds: 7200,
+    async create() { return { externalId: 'insta-new', state: 'starting' }; },
+  };
+  const pool = new DistributedProviderPool({
+    adapters: [nredroid, instabox], registry,
+    providerSnapshots: async () => [
+      snapshot({ id: 'nredroid', maxConcurrent: 2, running: 1, maxSessionSeconds: 18000 }),
+      snapshot({ id: 'instabox', maxConcurrent: 1, running: 0, maxSessionSeconds: 7200 }),
+    ],
+  });
+  const result = await pool.failover({ providerId: 'nredroid', externalId: 'nr_old', requestId: 'switch-1', sessionSeconds: 3600 });
+  assert.equal(result.providerId, 'instabox');
+  assert.equal(result.externalId, 'insta-new');
+  assert.equal(result.failover.dataCopied, false);
+  assert.equal(result.failover.oldRuntimePaused, true);
+  assert.equal(registry.nodes.find((n) => n.external_id === 'nr_old').node_state, 'cooldown');
+  assert.equal(registry.nodes.find((n) => n.external_id === 'nr_old').resource_snapshot.disk, 'preserve-me');
+  assert.equal(registry.nodes.find((n) => n.external_id === 'insta-new').node_state, 'provisioning');
+  assert.deepEqual(calls, [['pause', 'nr_old']]);
+});

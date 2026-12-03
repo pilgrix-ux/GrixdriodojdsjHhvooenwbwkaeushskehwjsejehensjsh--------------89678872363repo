@@ -113,7 +113,7 @@ async function startStack(t, { nodes = [], usage = freeUsage, env: envOverride =
 }
 
 const everyAction = [
-  ['POST', '/start'], ['POST', '/pause'], ['POST', '/resume'], ['POST', '/stop'], ['POST', '/reconcile'], ['POST', '/verify'], ['POST', '/stream'], ['DELETE', '/stream'],
+  ['POST', '/start'], ['POST', '/pause'], ['POST', '/resume'], ['POST', '/stop'], ['POST', '/reconcile'], ['POST', '/verify'], ['POST', '/stream'], ['DELETE', '/stream'], ['POST', '/input'],
 ];
 
 // ---------------------------------------------------------------- proxy authentication
@@ -312,6 +312,41 @@ test('owner lifecycle actions run against the provider and keep the owner bindin
   assert.equal(stack.registry.nodes[0].capabilities.ownerId, USER_A);
   const reconciled = await (await stack.call('/devices/' + MACHINE_A + '/reconcile', { method: 'POST', body: {} })).json();
   assert.equal(reconciled.device.state, 'provisioning', 'a running machine is never promoted to ready by reconcile');
+});
+
+test('direct screen input sends one bounded ADB tap or swipe to the verified owner device', async (t) => {
+  const stack = await startStack(t, { nodes: [node(MACHINE_A, USER_A, 'ready')] });
+  const tap = await stack.call('/devices/' + MACHINE_A + '/input', {
+    method: 'POST',
+    body: { type: 'tap', x: 0.5, y: 0.25 },
+  });
+  assert.equal(tap.status, 200);
+  assert.deepEqual(await tap.json(), { sent: true, type: 'tap' });
+  assert.ok(stack.execCommands.some((command) => command.includes('shell input tap 240 214')));
+
+  const swipe = await stack.call('/devices/' + MACHINE_A + '/input', {
+    method: 'POST',
+    body: { type: 'swipe', x: 0.2, y: 0.8, endX: 0.2, endY: 0.3, durationMs: 50 },
+  });
+  assert.equal(swipe.status, 200);
+  assert.deepEqual(await swipe.json(), { sent: true, type: 'swipe' });
+  assert.ok(stack.execCommands.some((command) => command.includes('shell input swipe 96 683 96 256 100')));
+
+  const before = stack.execCommands.length;
+  const invalid = await stack.call('/devices/' + MACHINE_A + '/input', {
+    method: 'POST',
+    body: { type: 'tap', x: 2, y: 0.5 },
+  });
+  assert.equal(invalid.status, 400);
+  assert.equal((await invalid.json()).code, 'INVALID_SCREEN_INPUT');
+  assert.equal(stack.execCommands.length, before, 'invalid coordinates never reach ADB');
+
+  const notReady = await startStack(t, { nodes: [node(MACHINE_A, USER_A, 'provisioning')] });
+  const rejected = await notReady.call('/devices/' + MACHINE_A + '/input', {
+    method: 'POST', body: { type: 'tap', x: 0.5, y: 0.5 },
+  });
+  assert.equal(rejected.status, 409);
+  assert.equal(notReady.instaCalls.length, 0);
 });
 
 test('web app launch opens only a fixed official URL inside Chrome on the verified owner device', async (t) => {

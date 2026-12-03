@@ -1,64 +1,93 @@
-# Android provider failover: Emuly and Cuttlefish
+# Android provider failover: Nredroid, Cuttlefish and Emuly
 
-## Can they work together?
+## Architecture
 
-Yes, as two independent Android worker providers behind the same GRIXDroid control plane.
+GRIXDroid uses one device manager/control plane with independent Android runtime workers. The first provider-selection layer now recognizes three primary runtime types:
 
-- Emuly runs an Android Emulator AVD inside a user's GitHub Codespace. It is a useful zero-cost development and short-session worker, but its compute and storage allowances are limited and shared with that user's other Codespaces.
-- Cuttlefish runs a virtual AOSP device on a Linux host with working KVM. It supports multiple concurrent virtual devices on one host and includes browser WebRTC interaction. It is the preferred destination when a registered Cuttlefish host is healthy and has capacity.
+- **Nredroid** — containerized Android for multi-instance Linux hosts. It is a strong candidate for higher device density when the host kernel, storage and GPU are suitable.
+- **Cuttlefish** — virtual Android devices on a Linux host with KVM. It includes a browser WebRTC viewer and is useful for AOSP/platform-level device testing.
+- **Emuly** — Android Emulator AVD running inside GitHub Codespaces. It is the free-quota development/temporary worker option, not a production compute fleet.
 
-They do not run inside each other, and Cuttlefish does not automatically appear when an Emuly Codespace stops. GRIXDroid must have a separately installed, enrolled and online Cuttlefish worker before it can take over.
+Existing `redroid`, generic `android-emulator` and physical worker types remain recognized for compatibility.
+
+These are not interchangeable runtimes. Each worker must be installed, independently enrolled, healthy and reporting real capacity before the scheduler can choose it. The selector does not create a host, install a runtime, or move device data.
 
 ## Runtime comparison
 
-| Area | Emuly | Cuttlefish |
-|---|---|---|
-| Android base | Android Emulator AVD; current Emuly project documents Android 16 | AOSP virtual device; available builds depend on selected image |
-| Host | GitHub Codespaces | Linux host with KVM |
-| Free compute | Uses included Codespaces allowance; project reports about 30 four-core hours/month on GitHub Free | Software is open source; compute host is not supplied for free |
-| Multi-device | Constrained by Codespaces account quotas and machine capacity | Native multi-instance support on one host |
-| Browser access | Emuly web interface/API; ADB and scrcpy options | Built-in WebRTC web interface |
-| Persistence | Stopping a Codespace preserves its disk until it is deleted; quota exhaustion can prevent restarting | Persistent writable device overlays/host volumes, subject to host storage |
-| Google Play | Must be verified against the selected AVD image | AOSP Cuttlefish is not automatically a certified Google Play device |
-| Best use | Free development and limited interactive sessions | Higher-fidelity AOSP engineering and multi-instance operation when KVM hardware exists |
+| Area | Nredroid | Cuttlefish | Emuly |
+|---|---|---|---|
+| Runtime model | Android in privileged Linux containers | Virtual Android device with virtual hardware | Android Emulator AVD |
+| Host requirements | Linux kernel with Binder support; GPU acceleration needs compatible host GPU/driver | Linux host with working KVM | GitHub Codespaces machine with KVM support |
+| Multiple devices | Designed for multiple container instances on one host | Supports multiple virtual devices on a host | Limited by Codespaces machine and account quotas |
+| Browser streaming | **Not currently built in upstream**; upstream README says Cuttlefish-derived WebRTC integration is planned | Built-in WebRTC browser viewer | Emuly browser interface |
+| Input/control | ADB/scrcpy or a GRIXDroid streaming/control adapter must be supplied | WebRTC viewer and Cuttlefish tooling | ADB/scrcpy and Emuly interface |
+| Persistent data | Host-mounted `/data` volume | Host-backed device storage/overlays | Codespace disk persists when stopped, until deleted/retention rules apply |
+| Google services | GMS packages can be integrated; this does not guarantee Play certification or Play Integrity | AOSP images are not automatically Google Play certified | Depends on the selected emulator image |
+| Best fit | Multi-instance candidate once host and streaming adapter exist | Browser-accessible AOSP worker when KVM host exists | Free, limited-hours development worker |
 
-Cuttlefish is not automatically better for every third-party app. It aims for high Android framework fidelity, but its hardware HAL differs from physical phones and it is not a certified physical device. Emuly uses the standard Android Emulator, which may be more convenient for app testing and Google Play-enabled images when those images are installed and permitted.
+### Important Nredroid facts
 
-## Failover behaviour
+Nredroid's upstream documentation describes a GPU-accelerated Android-in-cloud solution that can run multiple instances using Docker, Podman or Kubernetes on Linux. It requires kernel support (including Binder; ashmem requirements vary by Android version), and typical deployment uses a privileged container with a persistent `/data` mount. Never expose its ADB port directly to the public internet.
 
-The first implementation adds a provider-selection module and tests. It:
+The upstream Nredroid README currently says its WebRTC integration, including the HTML frontend/backend and virtual HAL work, is **planned**. Therefore GRIXDroid must not assume Nredroid can stream to a browser merely because its Android container is running. A Nredroid worker must advertise verified capabilities such as `browser-stream`, `touch`, `keyboard`, `audio` and `clipboard` only after the corresponding adapter has actually passed checks. The selector now enforces requested capabilities and will reject a Nredroid worker that does not advertise them.
 
-1. Keeps a healthy current provider to avoid unnecessary device restarts.
-2. Marks a provider ineligible when it is offline, stale, full, draining, missing required capabilities or below the minimum remaining quota.
-3. Selects an eligible Cuttlefish provider when the Emuly provider is exhausted or unavailable.
-4. Returns an explicit data-continuity classification instead of claiming that the device migrated seamlessly.
+Nredroid is part of the redroid ecosystem, not a completely different Android technology. Keep the existing Redroid adapter available while benchmarking Nredroid; don't assume switching the label or image automatically fixes performance or compatibility.
 
-This is a selection foundation, not yet a production integration with Supabase worker registration or a Codespaces lifecycle API. The existing worker queue currently registers android-emulator workers. Provider-specific enrollment, quota reporting, lease handoff and UI status still need integration.
+## Selection and failover behaviour
+
+The provider-selection module:
+
+1. Keeps the current provider while it remains healthy and has sufficient quota/capacity.
+2. Rejects workers that are offline, have stale heartbeats, are full, draining, in maintenance, below the minimum remaining quota, or lack any requested capability.
+3. Recognizes Nredroid as a provider type and gives it a priority between Cuttlefish and Emuly when it is eligible.
+4. Requires Nredroid to explicitly advertise browser-streaming and required input/audio capabilities before it can be selected for a browser session.
+5. Selects another eligible provider when the current worker is unavailable or its quota is exhausted.
+6. Returns a data-continuity classification rather than claiming cross-runtime migration is seamless.
+
+The priority is a scheduling default, not a performance benchmark. A provider can override it with an explicit numeric priority. The healthiest provider that meets the requested capability and capacity constraints wins.
+
+This remains a **selection foundation**, not a production integration with Supabase worker registration, a Codespaces lifecycle API, Nredroid provisioning, Cuttlefish enrollment, quota telemetry, lease handoff or the device UI. The existing worker queue currently registers `android-emulator` workers; provider-specific registration and capability reporting still need to be wired into that path.
 
 ## Critical data limitation
 
-An Android Emulator AVD userdata image and a Cuttlefish userdata image are not interchangeable. They use different runtime layouts and may use different Android builds, partitions, encryption and hardware configuration. Do not copy one provider's raw userdata disk over the other and claim continuity.
+Android Emulator AVD userdata, Cuttlefish userdata and Nredroid/Redroid `/data` are not interchangeable raw disk formats. They can differ in partition layout, encryption, Android version and hardware configuration. Do not copy one runtime's raw userdata image over another and claim the apps and sessions migrated.
 
 The safe first failover contract is:
 
-- Preserve the original provider's persistent volume and mark it suspended; never delete it merely because its quota is exhausted.
+- Preserve the old provider's persistent volume and mark it suspended; do not delete it merely because its compute quota is exhausted.
 - Start a destination device on the next eligible provider.
-- Restore only user-exported files, APKs and app data that the app/Android backup mechanisms explicitly support.
-- Require apps to sign in again when credentials cannot be migrated safely.
-- Keep the old provider volume available for a later same-provider resume, subject to its quota and retention policy.
+- Restore only user-exported files, APKs and app data supported by the relevant Android/app backup mechanisms.
+- Require sign-in again where credentials or app-private state cannot be migrated safely.
+- Keep the original volume available for same-provider resume, subject to the host/provider's quota and retention policy.
 
-Seamless cross-runtime migration requires a tested migration adapter and explicit compatibility matrix. It is not part of this initial module.
+Seamless cross-runtime migration needs a tested, runtime-specific migration adapter and compatibility matrix. It is not implemented by the selector.
 
-## Infrastructure boundary
+## Free-compute and infrastructure boundaries
 
-- Emuly's free Codespaces allowance is monthly core-hours, not a guaranteed 4–5 hours every day. GitHub stops Codespaces use when included compute or storage is exhausted unless billing is configured.
-- Cuttlefish requires a Linux host with KVM. It can run multiple devices, but does not supply free CPU, RAM, GPU, disk or bandwidth. GitHub Actions macOS emulator smoke tests are temporary CI and are not a substitute for a persistent Cuttlefish worker.
-- Railway and Supabase remain the control plane; they do not provide the KVM host or Android compute.
+- Emuly consumes GitHub Codespaces monthly core-hours; the allowance is not a guaranteed 4–5 hours every day. A four-core Codespace consumes four core-hours for each wall-clock hour. Stopping preserves the Codespace disk; deleting it does not.
+- Nredroid is open source, but it does not supply a free Linux host, GPU, disk or bandwidth. Docker/Kubernetes do not create compute capacity. A suitable Linux kernel and, for GPU acceleration, compatible host GPU/driver are required.
+- Cuttlefish is open source, but it also needs a Linux KVM host and real CPU/RAM/disk/network resources.
+- Railway and Supabase remain the control plane; they do not provide the Android KVM/GPU host.
+
+## Implementation status
+
+Implemented in this branch:
+- Provider selection recognizes `nredroid`.
+- Nredroid is eligible only when it is online, has fresh heartbeat/capacity/quota and advertises all requested capabilities.
+- Tests cover Nredroid selection when browser streaming is advertised and rejection when it is not.
+- Existing Emuly/Cuttlefish selection and explicit data-continuity classifications remain.
+
+Not yet implemented:
+- Actual Nredroid worker image/host provisioning and enrollment.
+- Browser streaming, audio, touch, keyboard, clipboard and resize adapter for Nredroid.
+- Supabase schema/worker queue integration, heartbeat/quota reporting and lease transfer.
+- Automated cross-runtime backup/restore.
+- End-to-end device session tests and production deployment.
 
 ## Verification
 
-Run the provider-selection tests with:
+Run the selector tests with:
 
     node --test server/provider-failover.test.mjs
 
-Do not expose a provider as available until it sends a fresh heartbeat, declares actual capacity and advertises verified streaming/input capabilities.
+Do not expose a provider as available until it sends a fresh heartbeat, declares real capacity and advertises capabilities that have been verified end to end.

@@ -6,8 +6,8 @@ This is a separate, private Railway service. It is not the Vite website and must
 
 - `GRIXDROID_PROVIDER_SERVICE_TOKEN`: random bearer token, at least 32 characters.
 - `SUPABASE_URL`: URL for project `olbqxgnhozafcckcoapx`.
-- `SUPABASE_API_KEY`: Supabase publishable/anon API key used as the apikey header.
-- `SUPABASE_SERVICE_ROLE_JWT`: Supabase service-role JWT. Server-side secret only.
+- `SUPABASE_API_KEY`: server-only Supabase secret API key (`sb_secret_...`), sent in the `apikey` header. Never use a publishable/anon key for this service.
+- `SUPABASE_SERVICE_ROLE_JWT`: optional compatibility setting only for legacy anon API keys. It must be a genuine three-part JWT. When `SUPABASE_API_KEY` is an `sb_secret_...` key, leave this unset: Supabase's API gateway derives the short-lived service-role JWT from the secret key.
 - `PROVIDER_POOL_CONFIG_JSON`: JSON array of operator-verified capacity/health records. Defaults to an empty array, which is safe but will not provision devices.
 - `INSTABOX_API_KEY`: separate InstaBox credential.
 - `FREESTYLE_API_KEY`: separate Freestyle credential.

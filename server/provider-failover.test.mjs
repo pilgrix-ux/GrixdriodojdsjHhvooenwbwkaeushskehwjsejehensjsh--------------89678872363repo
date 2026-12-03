@@ -10,7 +10,7 @@ const provider = (overrides = {}) => ({
   status: 'online',
   lastHeartbeatAt: new Date(now - 5_000).toISOString(),
   capacity: 1,
-  activeSessions: 1,
+  activeSessions: 0,
   quotaRemainingMs: 60 * 60_000,
   capabilities: ['browser-stream', 'touch', 'keyboard', 'audio'],
   ...overrides,

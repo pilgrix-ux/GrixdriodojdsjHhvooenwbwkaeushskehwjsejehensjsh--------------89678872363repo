@@ -42,6 +42,7 @@ async function startStack(t, { nodes = [], usage = freeUsage, env: envOverride =
     const json = (body, status = 200) => ({ ok: status < 400, status, text: async () => JSON.stringify(body) });
     if (path === '/v1/usage') return json(usage);
     if (path === '/v1/machines' && method === 'POST') return json({ id: 'op1', machineId: MACHINE_A, state: 'queued' }, 202);
+    if (path.endsWith('/exec') && method === 'POST') return json({ stdout: 'Starting: Intent { act=android.intent.action.VIEW }\\n', stderr: '', exitCode: 0, timedOut: false, truncated: false });
     if (path.endsWith('/desktop/stream')) return method === 'DELETE' ? json({}) : json({ url: SECRET_URL, expiresAt: '2026-12-02T21:00:00Z' });
     if (/^\/v1\/machines\/m_[a-z2-7]{26}$/.test(path)) return json({ id: path.split('/').pop(), name: 'x', state: 'running' });
     if (method === 'POST' && /\/(suspend|resume|start|stop)$/.test(path)) return json({ id: 'op2', state: 'succeeded' }, 202);
@@ -305,6 +306,26 @@ test('owner lifecycle actions run against the provider and keep the owner bindin
   assert.equal(stack.registry.nodes[0].capabilities.ownerId, USER_A);
   const reconciled = await (await stack.call('/devices/' + MACHINE_A + '/reconcile', { method: 'POST', body: {} })).json();
   assert.equal(reconciled.device.state, 'provisioning', 'a running machine is never promoted to ready by reconcile');
+});
+
+test('web app launch opens only a fixed official URL inside Chrome on the verified owner device', async (t) => {
+  const stack = await startStack(t, { nodes: [node(MACHINE_A, USER_A, 'ready')] });
+  const response = await stack.call('/devices/' + MACHINE_A + '/launch', {
+    method: 'POST',
+    body: { appId: 'whatsapp', url: 'https://attacker.example/' },
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { appId: 'whatsapp', label: 'WhatsApp Web', mode: 'web', opened: true });
+  assert.ok(stack.instaCalls.some((call) => call.endsWith('/exec')));
+  const upstream = stack.providerCalls.at(-1);
+  assert.equal(upstream.url.endsWith('/devices/' + MACHINE_A + '/launch'), true);
+  assert.deepEqual(JSON.parse(upstream.body), { appId: 'whatsapp' });
+
+  const before = stack.instaCalls.length;
+  const rejected = await stack.call('/devices/' + MACHINE_A + '/launch', { method: 'POST', body: { appId: 'unknown' } });
+  assert.equal(rejected.status, 400);
+  assert.equal((await rejected.json()).code, 'WEB_APP_NOT_ALLOWED');
+  assert.equal(stack.instaCalls.length, before, 'unknown app identifiers never reach InstaBox');
 });
 
 test('stream links go only to the owner of a verified phone and never reach the registry, logs or errors', async (t) => {

@@ -76,14 +76,15 @@ const intIn = (value, min, max, fallback) => Math.min(max, Math.max(min, Number.
 export function createProviderService({ env = process.env, logger = console, adapters: injectedAdapters, registry: injectedRegistry, fetchImpl } = {}) {
   const token = env.GRIXDROID_PROVIDER_SERVICE_TOKEN;
   if (!token || token.length < 32) throw new Error('GRIXDROID_PROVIDER_SERVICE_TOKEN must be set to a random value of at least 32 characters.');
-  if (!env.SUPABASE_URL || !env.SUPABASE_API_KEY || !env.SUPABASE_SERVICE_ROLE_JWT) {
-    throw new Error('SUPABASE_URL, SUPABASE_API_KEY and SUPABASE_SERVICE_ROLE_JWT are required.');
+  if (!env.SUPABASE_URL || !env.SUPABASE_API_KEY) {
+    throw new Error('SUPABASE_URL and SUPABASE_API_KEY are required. Use a server-only sb_secret_ API key, or a legacy API key plus a valid service_role JWT.');
   }
   const providers = parseProviderConfig(env.PROVIDER_POOL_CONFIG_JSON || '[]', env);
   const registry = injectedRegistry || new ProviderRegistry({
     url: env.SUPABASE_URL,
     apiKey: env.SUPABASE_API_KEY,
     serviceRoleJwt: env.SUPABASE_SERVICE_ROLE_JWT,
+    fetchImpl,
   });
   const adapters = injectedAdapters || createProviderAdapters({
     freestyle: { apiKey: env.FREESTYLE_API_KEY, snapshotId: env.FREESTYLE_ANDROID_SNAPSHOT_ID, fetchImpl },

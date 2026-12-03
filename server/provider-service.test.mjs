@@ -256,3 +256,16 @@ test('provider service provisions Nredroid only when the enrolled host reports h
   assert.equal(stream.status, 503);
   assert.equal((await stream.json()).code, 'NREDROID_STREAM_GATEWAY_NOT_READY');
 });
+
+
+test('expired provider leases do not block provisioning into a freed concurrency slot', async (t) => {
+  const expiredNode = {
+    ...readyNode,
+    session_expires_at: new Date(Date.now() - 60_000).toISOString(),
+  };
+  const svc = await startInstaBoxService(t, { nodes: [expiredNode] });
+  const response = await svc.call('/v1/instabox/devices', 'POST', { requestId: 'after-expired-lease' });
+  assert.equal(response.status, 202, await response.clone().text());
+  assert.ok(svc.calls.includes('POST /v1/machines'), 'the provider create request should run after the stale slot is released');
+  assert.equal(svc.registry.nodes[0].node_state, 'provisioning');
+});

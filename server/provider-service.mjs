@@ -20,6 +20,14 @@ function required(name) {
 }
 
 const COUNTED_NODE_STATES = new Set(['provisioning', 'ready', 'busy']);
+
+function isCountedActiveNode(node, now = Date.now()) {
+  if (!COUNTED_NODE_STATES.has(node.node_state)) return false;
+  // Null deadlines are legacy/non-expiring registrations. Explicit deadlines must be valid and future.
+  if (node.session_expires_at == null || node.session_expires_at === '') return true;
+  const deadline = Date.parse(node.session_expires_at);
+  return Number.isFinite(deadline) && deadline > now;
+}
 const MACHINE_PATH = '(m_[a-z2-7]{26})';
 
 export function parseProviderConfig(raw = process.env.PROVIDER_POOL_CONFIG_JSON || '[]', env = process.env) {
@@ -125,7 +133,7 @@ export function createProviderService({ env = process.env, logger = console, ada
           supportsBrowserStreaming: adapter?.supportsBrowserStreaming !== false,
           ...(adapter?.androidVersions ? { androidVersions: adapter.androidVersions } : {}),
           ...(host ? { hostCapacity: host.host || null, hostKernel: host.kernel || null, hostGpu: host.gpu === true } : {}),
-          running: Math.max(Number(p.running) || 0, nodes.filter((n) => n.provider_id === p.id && COUNTED_NODE_STATES.has(n.node_state)).length),
+          running: Math.max(Number(p.running) || 0, nodes.filter((n) => n.provider_id === p.id && isCountedActiveNode(n)).length),
         };
       }));
     },
@@ -343,15 +351,36 @@ export function createProviderService({ env = process.env, logger = console, ada
     }
   });
 
-  return { server, providers };
+  return { server, providers, pool };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const { server, providers } = createProviderService();
+  const { server, providers, pool } = createProviderService();
+  let expirySweepInProgress = false;
+  const sweepExpiredSessions = async () => {
+    if (expirySweepInProgress) return;
+    expirySweepInProgress = true;
+    try {
+      const expired = await pool.sweepExpired();
+      const stopped = expired.filter((item) => item.stopped !== false).length;
+      const failed = expired.length - stopped;
+      if (expired.length) console.log('GRIXDroid expiry sweep: ' + stopped + ' stopped, ' + failed + ' cleanup failures.');
+    } catch (error) {
+      console.error('GRIXDroid provider expiry sweep failed: ' + (error instanceof Error ? error.message : String(error)));
+    } finally {
+      expirySweepInProgress = false;
+    }
+  };
+  const maintenanceTimer = setInterval(() => { void sweepExpiredSessions(); }, 30_000);
+  maintenanceTimer.unref();
+  void sweepExpiredSessions();
   server.listen(PORT, HOST, () => {
     console.log('GRIXDroid provider pool listening on ' + HOST + ':' + PORT + '; configured providers: ' + providers.length);
   });
-  const shutdown = () => server.close(() => process.exit(0));
+  const shutdown = () => {
+    clearInterval(maintenanceTimer);
+    server.close(() => process.exit(0));
+  };
   process.on('SIGTERM', shutdown);
   process.on('SIGINT', shutdown);
 }

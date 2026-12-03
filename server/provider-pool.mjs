@@ -368,8 +368,35 @@ export class DistributedProviderPool {
       // Stop the session at its original deadline without deleting the machine or persistent data.
       const action = typeof adapter.stop === 'function' ? 'stop' : (typeof adapter.pause === 'function' ? 'pause' : null);
       if (!action) continue;
-      await this.lifecycle(node.provider_id, node.external_id, action);
-      results.push({ providerId: node.provider_id, externalId: node.external_id, action });
+      try {
+        await this.lifecycle(node.provider_id, node.external_id, action);
+        results.push({ providerId: node.provider_id, externalId: node.external_id, action, stopped: true });
+      } catch (error) {
+        // A dead provider API must not leave this expired node looking ready or block later sweep targets.
+        // Keep the registry record and persistent storage reference so an operator can recover the disk.
+        const reason = String(error instanceof Error ? error.message : error).slice(0, 500);
+        let registryUpdated = false;
+        try {
+          await this.registry.upsertProviderNode({
+            providerId: node.provider_id,
+            externalId: node.external_id,
+            label: node.label,
+            state: 'unhealthy',
+            sessionExpiresAt: node.session_expires_at,
+            capabilities: node.capabilities || {},
+            resourceSnapshot: {
+              ...(node.resource_snapshot || {}),
+              expiryCleanupFailure: reason,
+              expiryCleanupFailedAt: new Date(now).toISOString(),
+              persistentStoragePreserved: true,
+            },
+          });
+          registryUpdated = true;
+        } catch {
+          // Preserve the original provider error in the result; the next sweep will retry.
+        }
+        results.push({ providerId: node.provider_id, externalId: node.external_id, action, stopped: false, registryUpdated, error: reason });
+      }
     }
     return results;
   }

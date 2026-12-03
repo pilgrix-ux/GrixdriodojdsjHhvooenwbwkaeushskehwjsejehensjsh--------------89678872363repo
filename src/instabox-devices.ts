@@ -153,6 +153,7 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
   async function openPhone(device: InstaBoxDevice): Promise<void> {
     const run = generation;
     busyId = device.id;
+    setStatus('Starting the Android desktop and connecting the live screen…', 'loading');
     renderDevices();
     try {
       const link = await client.stream(device.id);

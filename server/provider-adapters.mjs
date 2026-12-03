@@ -419,6 +419,7 @@ export class NredroidAgentAdapter {
   interactiveAndroid = true;
   persistentStorage = true;
   supportsPause = true;
+  supportsBrowserStreaming = false;
   maxSessionSeconds = 5 * 60 * 60;
   androidVersions = ['14', '15', '16', '17'];
 

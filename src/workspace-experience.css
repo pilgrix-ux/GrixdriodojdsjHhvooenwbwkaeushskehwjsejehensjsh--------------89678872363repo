@@ -377,21 +377,29 @@
   border-radius: 14px;
   background: #f5f7fa;
 }
+.grix-instabox-primary-device .grix-instabox-frame,
+.grix-instabox-screen-placeholder {
+  box-sizing: border-box;
+  width: min(100%, 500px);
+  height: auto;
+  min-height: 0;
+  max-height: min(82dvh, 900px);
+  aspect-ratio: 9 / 16;
+  margin-inline: auto;
+  border-radius: 10px;
+}
 .grix-instabox-primary-device .grix-instabox-frame {
   display: block;
-  width: 100%;
-  height: min(78dvh, 900px);
-  min-height: 460px;
-  border-radius: 10px;
+  border: 0;
   background: #080b11;
 }
 .grix-instabox-screen-placeholder {
   display: grid;
-  min-height: min(66dvh, 720px);
-  place-items: center;
-  padding: 2rem;
+  align-content: center;
+  justify-items: center;
+  gap: 1rem;
+  padding: 1.5rem;
   border: 1px dashed #d7dee8;
-  border-radius: 10px;
   background: linear-gradient(145deg, #f8fafc, #eff3f8);
   color: #758196;
   font-size: .78rem;
@@ -405,6 +413,7 @@
 @media (max-width: 640px) {
   .grix-appetize-stage { gap: .75rem; padding: .7rem; border-radius: 12px; }
   .grix-appetize-stage-title strong { font-size: .84rem; }
-  .grix-instabox-primary-device .grix-instabox-frame { height: 68dvh; min-height: 380px; }
-  .grix-instabox-screen-placeholder { min-height: 52dvh; padding: 1.25rem; }
+  .grix-instabox-primary-device .grix-instabox-frame,
+  .grix-instabox-screen-placeholder { width: min(100%, 500px); max-height: min(82dvh, 900px); }
+  .grix-instabox-screen-placeholder { padding: 1.25rem; }
 }

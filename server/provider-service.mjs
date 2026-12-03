@@ -223,30 +223,48 @@ export function createProviderService({ env = process.env, logger = console, ada
     if (!nredroid) return false;
     const path = url.pathname;
     if (request.method === 'GET' && path === '/v1/nredroid/health') {
-      return send(response, 200, await nredroid.health()), true;
+      send(response, 200, await nredroid.health());
+      return true;
     }
     if (request.method === 'GET' && path === '/v1/nredroid/devices') {
-      return send(response, 200, await nredroid.listDevices()), true;
+      send(response, 200, await nredroid.listDevices());
+      return true;
     }
     if (request.method === 'POST' && path === '/v1/nredroid/devices') {
       const input = await readJson(request);
       const sessionSeconds = intIn(input.sessionSeconds, 60, nredroid.maxSessionSeconds, nredroid.maxSessionSeconds);
-      return send(response, 202, await pool.provision({ ...input, sessionSeconds, providerId: 'nredroid' })), true;
+      send(response, 202, await pool.provision({ ...input, sessionSeconds, providerId: 'nredroid' }));
+      return true;
     }
-    const match = path.match(/^\/v1\/nredroid\/devices\/(nr_[a-f0-9-]{36})(?:\/(verify|start|pause|resume|stop|stream))?$/i);
+    const match = path.match(/^\/v1\/nredroid\/devices\/(nr_[a-f0-9-]{36})(?:\/(verify|start|pause|resume|stop|delete|stream))?$/i);
     if (!match) return false;
     const [, externalId, action] = match;
     const node = await pool.findNode('nredroid', externalId);
     if (!node) throw Object.assign(new Error('Nredroid device is not registered in GRIXDroid.'), { status: 404, code: 'NODE_NOT_REGISTERED' });
-    if (request.method === 'GET' && !action) return send(response, 200, await nredroid.getMachine(externalId)), true;
+    if (request.method === 'GET' && !action) {
+      send(response, 200, await nredroid.getMachine(externalId));
+      return true;
+    }
     if (request.method === 'POST' && action === 'verify') {
       const input = await readJson(request);
-      return send(response, 200, await pool.verify('nredroid', externalId, {
+      send(response, 200, await pool.verify('nredroid', externalId, {
         timeoutMs: intIn(input.timeoutMs, 1000, 300000, 60000), failOpen: input.failOpen === true,
-      })), true;
+      }));
+      return true;
     }
     if (request.method === 'POST' && ['start', 'pause', 'resume', 'stop'].includes(action)) {
-      return send(response, 200, await pool.lifecycle('nredroid', externalId, action)), true;
+      send(response, 200, await pool.lifecycle('nredroid', externalId, action));
+      return true;
+    }
+    if (request.method === 'DELETE' && action === 'delete') {
+      const result = await nredroid.delete(externalId);
+      const disabled = await registry.upsertProviderNode({
+        providerId: 'nredroid', externalId, label: node.label, state: 'disabled',
+        sessionExpiresAt: node.session_expires_at, capabilities: node.capabilities,
+        resourceSnapshot: { ...node.resource_snapshot, containerRemoved: true, persistentStoragePreserved: true },
+      });
+      send(response, 200, { ...result, registryNode: disabled });
+      return true;
     }
     if (action === 'stream') {
       const error = new Error('Nredroid browser streaming is not integrated yet. The Android container can run, but GRIXDroid will not claim the phone is browser-ready until its stream gateway is connected and verified.');

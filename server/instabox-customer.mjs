@@ -128,6 +128,23 @@ export function createCustomerRoutes({ pool, instabox, readJson, send, intIn, al
       'if [ -z "$serial" ]; then serial="$(adb devices | awk \'NR>1 && $2=="device" {print $1; exit}\')"; fi',
       'if [ -z "$serial" ]; then adb connect 127.0.0.1:5555 >/dev/null 2>&1 || true; sleep 1; serial="$(adb devices | awk \'NR>1 && $2=="device" {print $1; exit}\')"; fi',
       '[ -n "$serial" ] || { echo "ANDROID_ADB_DEVICE_NOT_FOUND" >&2; exit 71; }',
+      // Aurora Store is the Play-compatible store for this no-GMS x86_64 image.
+      // Install from F-Droid's official repository only once; keep the viewer working if the download is unavailable.
+      'if ! adb -s "$serial" shell pm path com.aurora.store 2>/dev/null | grep -q "package:"; then',
+      '  rm -f /tmp/grix-aurora-store.apk',
+      '  for base in https://f-droid.org/repo https://cloudflare.f-droid.org/repo; do',
+      '    curl -fsSL --connect-timeout 8 --max-time 60 "$base/com.aurora.store_76.apk" -o /tmp/grix-aurora-store.apk && [ "$(wc -c < /tmp/grix-aurora-store.apk)" -gt 5000000 ] && break || rm -f /tmp/grix-aurora-store.apk',
+      '  done',
+      '  if [ -s /tmp/grix-aurora-store.apk ]; then adb -s "$serial" install -r /tmp/grix-aurora-store.apk >/tmp/grix-aurora-install.log 2>&1 || true; fi',
+      'fi',
+      // If Chrome is absent, open its Play listing through Aurora. Otherwise show Android Home.
+      'if adb -s "$serial" shell pm path com.android.chrome 2>/dev/null | grep -q "package:"; then',
+      '  adb -s "$serial" shell am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1 || true',
+      'elif adb -s "$serial" shell pm path com.aurora.store 2>/dev/null | grep -q "package:"; then',
+      '  adb -s "$serial" shell am start -a android.intent.action.VIEW -d "market://details?id=com.android.chrome" >/dev/null 2>&1 || adb -s "$serial" shell am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1 || true',
+      'else',
+      '  adb -s "$serial" shell am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1 || true',
+      'fi',
       'export DISPLAY=:1',
       'mkdir -p "$HOME/.grixdroid"',
       'pkill -x scrcpy >/dev/null 2>&1 || true',

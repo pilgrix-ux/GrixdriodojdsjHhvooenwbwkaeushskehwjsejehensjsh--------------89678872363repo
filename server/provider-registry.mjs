@@ -1,13 +1,30 @@
 const required = (v, label) => { if (!v) throw new Error(label + ' is required.'); return v; };
+const JWT_SHAPE = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 
 async function rpc(config, name, args = {}) {
-  const response = await fetch(config.url.replace(/\/+$/, '') + '/rest/v1/rpc/' + name, {
+  const apiKey = required(config.apiKey, 'SUPABASE_API_KEY');
+  const headers = {
+    apikey: apiKey,
+    'content-type': 'application/json',
+  };
+
+  // Modern sb_secret_ keys are opaque API keys, not JWTs. Supabase's API gateway
+  // exchanges them for a short-lived service-role JWT, so an Authorization
+  // header must be omitted. Supplying a placeholder or opaque key as Bearer
+  // overrides that gateway authentication and causes PGRST301.
+  //
+  // Older deployments can still use a real three-part service_role JWT with a
+  // legacy anon API key. Ignore malformed legacy values rather than sending
+  // them as Bearer credentials.
+  const legacyJwt = String(config.serviceRoleJwt || '');
+  if (!apiKey.startsWith('sb_secret_') && JWT_SHAPE.test(legacyJwt)) {
+    headers.authorization = 'Bearer ' + legacyJwt;
+  }
+
+  const fetchImpl = config.fetchImpl || globalThis.fetch;
+  const response = await fetchImpl(config.url.replace(/\/+$/, '') + '/rest/v1/rpc/' + name, {
     method: 'POST',
-    headers: {
-      apikey: required(config.apiKey, 'SUPABASE_API_KEY'),
-      authorization: 'Bearer ' + required(config.serviceRoleJwt, 'SUPABASE_SERVICE_ROLE_JWT'),
-      'content-type': 'application/json',
-    },
+    headers,
     body: JSON.stringify(args),
   });
   const text = await response.text();
@@ -21,6 +38,7 @@ export class ProviderRegistry {
       url: config.url || process.env.SUPABASE_URL || '',
       apiKey: config.apiKey || process.env.SUPABASE_API_KEY || '',
       serviceRoleJwt: config.serviceRoleJwt || process.env.SUPABASE_SERVICE_ROLE_JWT || '',
+      fetchImpl: config.fetchImpl || globalThis.fetch,
     };
   }
 

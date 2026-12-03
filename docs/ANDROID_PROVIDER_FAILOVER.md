@@ -120,6 +120,6 @@ Neither an open-source runtime nor Kubernetes supplies free compute. Railway/Sup
 
 Run the focused provider tests:
 
-    node --test server/provider-adapters.test.mjs server/provider-scheduler.test.mjs server/provider-pool.test.mjs server/provider-service.test.mjs server/provider-registry.test.mjs
+    node --test server/nredroid-worker-agent.test.mjs server/provider-adapters.test.mjs server/provider-scheduler.test.mjs server/provider-pool.test.mjs server/provider-service.test.mjs server/provider-registry.test.mjs
 
 The GitHub Actions workflow `.github/workflows/provider-pool-tests.yml` runs the same focused suite on pull requests. A successful test run does not replace testing on a real Linux/Binder host or an end-to-end browser stream test.

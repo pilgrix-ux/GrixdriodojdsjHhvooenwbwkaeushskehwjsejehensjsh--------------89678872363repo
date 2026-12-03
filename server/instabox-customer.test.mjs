@@ -43,6 +43,7 @@ async function startStack(t, { nodes = [], usage = freeUsage, env: envOverride =
     if (path === '/v1/usage') return json(usage);
     if (path === '/v1/machines' && method === 'POST') return json({ id: 'op1', machineId: MACHINE_A, state: 'queued' }, 202);
     if (path.endsWith('/exec') && method === 'POST') return json({ stdout: 'Starting: Intent { act=android.intent.action.VIEW }\\n', stderr: '', exitCode: 0, timedOut: false, truncated: false });
+    if (path.endsWith('/desktop') && method === 'POST') return json({ running: true });
     if (path.endsWith('/desktop/stream')) return method === 'DELETE' ? json({}) : json({ url: SECRET_URL, expiresAt: '2026-12-02T21:00:00Z' });
     if (/^\/v1\/machines\/m_[a-z2-7]{26}$/.test(path)) return json({ id: path.split('/').pop(), name: 'x', state: 'running' });
     if (method === 'POST' && /\/(suspend|resume|start|stop)$/.test(path)) return json({ id: 'op2', state: 'succeeded' }, 202);
@@ -335,10 +336,9 @@ test('stream links go only to the owner of a verified phone and never reach the 
   assert.equal(stack.instaCalls.some((c) => c.endsWith('/desktop/stream')), false);
 
   const response = await stack.call('/devices/' + MACHINE_A + '/stream', { method: 'POST', body: { viewOnly: false, ttlSeconds: 86400 } });
-  const responseBody = await response.clone().text();
-  assert.equal(response.status, 200, 'stream response: ' + responseBody + '; provider calls: ' + JSON.stringify(stack.providerCalls) + '; InstaBox calls: ' + JSON.stringify(stack.instaCalls));
+  assert.equal(response.status, 200);
   assert.match(response.headers.get('cache-control'), /no-store/);
-  assert.deepEqual(JSON.parse(responseBody), { url: SECRET_URL, expiresAt: '2026-12-02T21:00:00Z' });
+  assert.deepEqual(await response.json(), { url: SECRET_URL, expiresAt: '2026-12-02T21:00:00Z' });
   assert.equal(JSON.parse(stack.providerCalls.at(-1).body).ttlSeconds, 600);
   assert.equal(JSON.stringify(stack.registry.nodes).includes('STREAM-LINK-SECRET'), false);
   assert.equal(stack.logs.join('\n').includes('STREAM-LINK-SECRET'), false);

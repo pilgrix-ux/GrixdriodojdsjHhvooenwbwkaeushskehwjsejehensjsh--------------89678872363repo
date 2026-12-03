@@ -1,5 +1,5 @@
 import './workspace-experience.css';
-import { mountGrixVirtualPhoneWorkspace } from './grix-virtual-phones';
+import type { GrixVirtualPhoneWorkspace } from './grix-virtual-phones';
 import './workspace-polish.css';
 
 type StoredSession = {
@@ -148,17 +148,8 @@ export function mountWorkspaceExperience(): void {
   const account = toolbar?.querySelector<HTMLElement>('#grix-cloud-account');
   const signOut = toolbar?.querySelector<HTMLButtonElement>('#grix-cloud-signout');
   const refresh = toolbar?.querySelector<HTMLButtonElement>('#grix-cloud-refresh');
-  const sectionHeadings = dashboard.querySelectorAll<HTMLElement>('.grix-cloud-section-heading');
-  const deviceHeading = sectionHeadings[0];
-  const requestHeading = sectionHeadings[1];
-  const deviceList = dashboard.querySelector<HTMLElement>('#grix-cloud-device-list');
-  const requestBox = dashboard.querySelector<HTMLElement>('.grix-cloud-request-box');
-  const requestList = dashboard.querySelector<HTMLElement>('#grix-cloud-request-list');
-  const viewer = dashboard.querySelector<HTMLElement>('#grix-cloud-viewer');
-  // Optional: the InstaBox section is moved into the Android Devices page below; its absence changes nothing.
+  // One provider-backed phone is the only device displayed in this workspace.
   const instaboxSection = dashboard.querySelector<HTMLElement>('#grix-instabox-section');
-
-  if (!deviceHeading || !requestHeading || !deviceList || !requestBox || !requestList || !viewer) return;
 
   const shell = create('div', 'grix-workspace-shell');
   shell.innerHTML = [
@@ -168,7 +159,6 @@ export function mountWorkspaceExperience(): void {
     '  <nav class="grix-workspace-nav">',
     '    <button class="grix-workspace-nav-item" type="button" data-page="apps"><span class="grix-workspace-nav-icon">▦</span><span>Apps</span></button>',
     '    <button class="grix-workspace-nav-item active" type="button" data-page="sandbox"><span class="grix-workspace-nav-icon">▣</span><span>Android Devices</span></button>',
-    '    <button class="grix-workspace-nav-item" type="button" data-page="virtual-phones"><span class="grix-workspace-nav-icon">▤</span><span>GRIX Preview</span></button>',
     '    <button class="grix-workspace-nav-item" type="button" data-page="sessions"><span class="grix-workspace-nav-icon">◷</span><span>Session History</span></button>',
     '    <button class="grix-workspace-nav-item" type="button" data-page="settings"><span class="grix-workspace-nav-icon">⚙</span><span>Settings</span></button>',
     '  </nav>',
@@ -194,15 +184,13 @@ export function mountWorkspaceExperience(): void {
     '      <input id="grix-app-file-input" type="file" accept=".apk,application/vnd.android.package-archive" multiple hidden>',
     '      <p class="grix-workspace-footnote">APK files are private to your account. Groups are saved in this browser. Maximum APK size: 50 MB.</p>',
     '    </section>',
-    '    <section class="grix-workspace-page" data-page-panel="virtual-phones">',
-    '      <div id="grix-virtual-phone-root"></div>',
-    '    </section>',
     '    <section class="grix-workspace-page" data-page-panel="sandbox" hidden>',
-    '      <div class="grix-workspace-page-intro"><div><h2>Choose your device</h2><p>Select a real supported device, choose its Android system, then open the live device screen in its own frame.</p></div></div>',
-    '      <div class="grix-workspace-device-section" id="grix-workspace-device-section"></div>',
-    '      <div class="grix-workspace-request-section" id="grix-workspace-request-section"></div>',
-    '      <div class="grix-workspace-requests-section" id="grix-workspace-requests-section"></div>',
-    '      <p class="grix-workspace-footnote">Apps and settings stay with each device. Open a device to see and control its real screen.</p>',
+    '      <div class="grix-workspace-page-intro"><div><h2>Your Android phone</h2><p>Your connected Android phone and its live screen are shown here. Extra device catalogues and test devices are removed.</p></div></div>',
+    '      <section class="grix-appetize-stage" aria-label="Connected Android phone">',
+    '        <div class="grix-appetize-stage-header"><div class="grix-appetize-stage-title"><strong>Your connected Android</strong><span>The real phone screen appears here</span></div><span class="grix-appetize-stage-tag">ONE DEVICE</span></div>',
+    '        <div class="grix-appetize-stage-content" id="grix-connected-device-content"></div>',
+    '      </section>',
+    '      <p class="grix-workspace-footnote">Only your single connected Android phone is shown. No other device models or virtual phones are listed.</p>',
     '    </section>',
     '    <section class="grix-workspace-page" data-page-panel="sessions" hidden>',
     '      <div class="grix-workspace-page-intro"><div><h2>Session History</h2><p>Review Android sessions recorded for your account.</p></div><button class="grix-workspace-button secondary" id="grix-session-reload" type="button">Reload history</button></div>',
@@ -243,61 +231,11 @@ export function mountWorkspaceExperience(): void {
     sandboxIntro.append(refresh);
   }
 
-  const deviceSection = shell.querySelector<HTMLElement>('#grix-workspace-device-section');
-  const requestSection = shell.querySelector<HTMLElement>('#grix-workspace-request-section');
-  const requestsSection = shell.querySelector<HTMLElement>('#grix-workspace-requests-section');
-  deviceHeading.querySelector('h3')!.textContent = 'Your Android devices';
-  deviceHeading.querySelector('p')!.textContent = 'Open a device to test your app when the live screen is ready.';
-  requestHeading.querySelector('h3')!.textContent = 'Recent requests';
-  requestHeading.querySelector('p')!.textContent = 'See the progress of devices you have requested.';
-  const requestTitle = requestBox.querySelector('h3');
-  const requestCopy = requestBox.querySelector('p');
-  if (requestTitle) requestTitle.textContent = 'Choose your device';
-  if (requestCopy) requestCopy.textContent = 'Choose the device model first. Then select its Android release, name it, and create your device. Existing devices stay unchanged.';
-  const requestSubmit = requestBox.querySelector<HTMLButtonElement>('#grix-cloud-request-submit');
-  if (requestSubmit) requestSubmit.textContent = 'Create device';
-  const profileSelect = requestBox.querySelector<HTMLSelectElement>('#grix-cloud-profile');
-  if (profileSelect) {
-    profileSelect.innerHTML = '<option value="compact">Lightweight</option><option value="standard" selected>Balanced</option>';
-  }
-  deviceSection?.append(deviceHeading, deviceList);
-  requestSection?.append(requestBox);
-  requestsSection?.append(requestHeading, requestList);
   dashboard.replaceChildren(shell);
-  if (deviceSection) deviceSection.append(viewer);
-
-  // Put model selection first. The live Android stream and existing devices
-  // follow underneath, so the first interaction is always choosing hardware.
-  const sandboxPage = shell.querySelector<HTMLElement>('[data-page-panel="sandbox"]');
-  if (sandboxPage && deviceSection && requestSection && requestsSection) {
-    const deviceSelection = create('section', 'grix-appetize-device-selection');
-    deviceSelection.append(requestSection);
-
-    const sandboxLayout = create('div', 'grix-appetize-layout');
-    const stage = create('section', 'grix-appetize-stage');
-    const stageHeader = create('div', 'grix-appetize-stage-header');
-    const stageTitle = create('div', 'grix-appetize-stage-title');
-    stageTitle.append(
-      create('strong', '', 'Live Android screen'),
-      create('span', '', 'The actual display from your started device')
-    );
-    const stageStatus = create('span', 'grix-appetize-status', 'No live device connected');
-    stageHeader.append(stageTitle, stageStatus);
-    const preview = create('div', 'grix-appetize-preview');
-    preview.classList.add('grix-appetize-preview-empty');
-    preview.innerHTML = '<div class="grix-appetize-offline-state"><span class="grix-appetize-offline-kicker">REAL ANDROID STREAM</span><strong>No live Android screen</strong><p>Choose and start a device. Its actual Android display will appear here when the worker is connected.</p></div>';
-    const deviceInventory = create('div', 'grix-appetize-inventory');
-    deviceInventory.append(deviceSection);
-    stage.append(stageHeader, preview, deviceInventory);
-
-    const activity = create('section', 'grix-appetize-activity');
-    activity.append(requestsSection);
-    sandboxLayout.append(stage, activity);
-
-    const footnote = sandboxPage.querySelector<HTMLElement>('.grix-workspace-footnote');
-    sandboxPage.insertBefore(deviceSelection, footnote || null);
-    sandboxPage.insertBefore(sandboxLayout, footnote || null);
-    if (instaboxSection) sandboxPage.insertBefore(instaboxSection, footnote || null);
+  const connectedDeviceContent = shell.querySelector<HTMLElement>('#grix-connected-device-content');
+  if (instaboxSection && connectedDeviceContent) {
+    instaboxSection.classList.add('grix-instabox-primary-device');
+    connectedDeviceContent.append(instaboxSection);
   }
 
   const brandHeader = root.querySelector<HTMLElement>('.grix-cloud-heading');
@@ -307,10 +245,8 @@ export function mountWorkspaceExperience(): void {
   syncBrandVisibility();
   new MutationObserver(syncBrandVisibility).observe(dashboard, { attributes: true, attributeFilter: ['hidden'] });
 
-   const virtualPhoneRoot = shell.querySelector<HTMLElement>('#grix-virtual-phone-root');
-  const virtualPhonePage = virtualPhoneRoot?.closest<HTMLElement>('[data-page-panel="virtual-phones"]');
   const settingsEmail = shell.querySelector<HTMLElement>('#grix-settings-email');
-  const phoneWorkspace = virtualPhonePage ? mountGrixVirtualPhoneWorkspace(virtualPhonePage) : null;
+  const phoneWorkspace: GrixVirtualPhoneWorkspace | null = null;
   const pages = [...shell.querySelectorAll<HTMLElement>('[data-page-panel]')];
   const navButtons = [...shell.querySelectorAll<HTMLButtonElement>('[data-page]')];
   const menuToggle = shell.querySelector<HTMLButtonElement>('#grix-workspace-menu-toggle');
@@ -784,12 +720,11 @@ export function mountWorkspaceExperience(): void {
 
   function switchPage(requestedPage: string): void {
     setMobileNavigation(false);
-    const page = requestedPage === 'sandbox' ? 'sandbox' : 'virtual-phones';
+    const page = ['apps', 'sandbox', 'sessions', 'settings'].includes(requestedPage) ? requestedPage : 'sandbox';
     activePage = page;
     shell.classList.toggle('grix-store-active', page === 'sandbox');
     for (const panel of pages) panel.hidden = panel.dataset.pagePanel !== page;
     try { localStorage.setItem(workspacePageKey(), page); } catch { /* Keep the focused workspace usable when storage is blocked. */ }
-    if (page === 'virtual-phones') phoneWorkspace?.refreshForAccount();
   }
 
   window.addEventListener('grixdroid:workspace-ready', () => {
@@ -800,8 +735,6 @@ export function mountWorkspaceExperience(): void {
       void loadReadyDevices();
     } else if (activePage === 'sessions') {
       void loadSessions();
-    } else if (activePage === 'virtual-phones') {
-      phoneWorkspace?.refreshForAccount();
     } else if (activePage === 'settings') {
       void refreshSettingsStorage();
     }

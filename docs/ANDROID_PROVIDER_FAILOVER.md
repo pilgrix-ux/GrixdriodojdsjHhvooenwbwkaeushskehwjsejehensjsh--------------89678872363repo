@@ -1,93 +1,125 @@
-# Android provider failover: Nredroid, Cuttlefish and Emuly
+# GRIXDroid Android provider integration and failover
 
 ## Architecture
 
-GRIXDroid uses one device manager/control plane with independent Android runtime workers. The first provider-selection layer now recognizes three primary runtime types:
+GRIXDroid has one provider service and a private Supabase provider registry. Each Android runtime is an independently enrolled worker. The scheduler can provision on a healthy eligible provider; failover provisions a replacement on another provider and preserves the original node/storage for recovery.
 
-- **Nredroid** — containerized Android for multi-instance Linux hosts. It is a strong candidate for higher device density when the host kernel, storage and GPU are suitable.
-- **Cuttlefish** — virtual Android devices on a Linux host with KVM. It includes a browser WebRTC viewer and is useful for AOSP/platform-level device testing.
-- **Emuly** — Android Emulator AVD running inside GitHub Codespaces. It is the free-quota development/temporary worker option, not a production compute fleet.
+The current provider service supports:
+- **Nredroid** — an enrolled Linux/Docker host running Android containers.
+- **InstaBox and Freestyle** — external VM providers already supported by the service.
+- **GitHub Emuly** — a GitHub Actions dispatch adapter for CI tasks only. It is not a persistent interactive phone.
+- Existing Android Emulator and physical-device workers remain separate worker-queue paths.
 
-Existing `redroid`, generic `android-emulator` and physical worker types remain recognized for compatibility.
+**Cuttlefish is not yet wired into the current provider-service adapter registry.** Its KVM/WebRTC runtime remains a candidate for a later enrolled-host adapter, not a currently selectable production provider.
 
-These are not interchangeable runtimes. Each worker must be installed, independently enrolled, healthy and reporting real capacity before the scheduler can choose it. The selector does not create a host, install a runtime, or move device data.
+## Nredroid runtime
 
-## Runtime comparison
+Nredroid/redroid is Android in Linux containers. It can run multiple Android instances on one Linux host, but it does not supply the host, GPU, storage or bandwidth. It requires compatible kernel features including Binder/BinderFS; GPU acceleration additionally requires a compatible host GPU and driver. Its upstream README describes WebRTC streaming as planned rather than a shipped built-in feature.
 
-| Area | Nredroid | Cuttlefish | Emuly |
-|---|---|---|---|
-| Runtime model | Android in privileged Linux containers | Virtual Android device with virtual hardware | Android Emulator AVD |
-| Host requirements | Linux kernel with Binder support; GPU acceleration needs compatible host GPU/driver | Linux host with working KVM | GitHub Codespaces machine with KVM support |
-| Multiple devices | Designed for multiple container instances on one host | Supports multiple virtual devices on a host | Limited by Codespaces machine and account quotas |
-| Browser streaming | **Not currently built in upstream**; upstream README says Cuttlefish-derived WebRTC integration is planned | Built-in WebRTC browser viewer | Emuly browser interface |
-| Input/control | ADB/scrcpy or a GRIXDroid streaming/control adapter must be supplied | WebRTC viewer and Cuttlefish tooling | ADB/scrcpy and Emuly interface |
-| Persistent data | Host-mounted `/data` volume | Host-backed device storage/overlays | Codespace disk persists when stopped, until deleted/retention rules apply |
-| Google services | GMS packages can be integrated; this does not guarantee Play certification or Play Integrity | AOSP images are not automatically Google Play certified | Depends on the selected emulator image |
-| Best fit | Multi-instance candidate once host and streaming adapter exist | Browser-accessible AOSP worker when KVM host exists | Free, limited-hours development worker |
+### What this branch now implements
 
-### Important Nredroid facts
+- `NredroidAgentAdapter` in `server/provider-adapters.mjs` connects the provider service to an independently enrolled Nredroid worker.
+- `server/nredroid-worker-agent.mjs` is the Linux host agent. It checks Docker and Binder availability, creates Android 14–17 containers, allocates a persistent host `/data` directory for each device, binds ADB only to host loopback, and applies per-device CPU/memory limits.
+- Container pause, resume, start, stop and remove operations are exposed through an authenticated agent API. Removing a container deliberately retains its data directory.
+- Provider-service routes are available under `/v1/nredroid/*`, while generic provisioning and failover remain available under `/v1/provision` and `/v1/failover`.
+- The service checks the enrolled host's live Docker/Binder health before allowing Nredroid provisioning.
+- Supabase migration `20261203100000_grixdroid_nredroid_provider.sql` allows `nredroid` in the private provider inventory and usage ledger.
+- Nredroid cannot be marked ready until a real browser-streaming adapter exists. The current adapter deliberately reports that capability as unsupported, and both automated readiness and the manual ready transition fail closed. A healthy Android container alone is not a usable browser phone.
 
-Nredroid's upstream documentation describes a GPU-accelerated Android-in-cloud solution that can run multiple instances using Docker, Podman or Kubernetes on Linux. It requires kernel support (including Binder; ashmem requirements vary by Android version), and typical deployment uses a privileged container with a persistent `/data` mount. Never expose its ADB port directly to the public internet.
+### Host setup
 
-The upstream Nredroid README currently says its WebRTC integration, including the HTML frontend/backend and virtual HAL work, is **planned**. Therefore GRIXDroid must not assume Nredroid can stream to a browser merely because its Android container is running. A Nredroid worker must advertise verified capabilities such as `browser-stream`, `touch`, `keyboard`, `audio` and `clipboard` only after the corresponding adapter has actually passed checks. The selector now enforces requested capabilities and will reject a Nredroid worker that does not advertise them.
+Use a Linux host with Docker and Binder/BinderFS support. On Ubuntu, the upstream redroid setup commonly starts with:
 
-Nredroid is part of the redroid ecosystem, not a completely different Android technology. Keep the existing Redroid adapter available while benchmarking Nredroid; don't assume switching the label or image automatically fixes performance or compatibility.
+    sudo apt install linux-modules-extra-$(uname -r)
+    sudo modprobe binder_linux devices="binder,hwbinder,vndbinder"
+    ls -l /dev/binder* /dev/binderfs
 
-## Selection and failover behaviour
+Install Docker and ensure the Docker daemon is running. The agent uses privileged Android containers; only run it on a host you control.
 
-The provider-selection module:
+Set a long random token (at least 32 characters) on both the host agent and the provider service. Example host environment:
 
-1. Keeps the current provider while it remains healthy and has sufficient quota/capacity.
-2. Rejects workers that are offline, have stale heartbeats, are full, draining, in maintenance, below the minimum remaining quota, or lack any requested capability.
-3. Recognizes Nredroid as a provider type and gives it a priority between Cuttlefish and Emuly when it is eligible.
-4. Requires Nredroid to explicitly advertise browser-streaming and required input/audio capabilities before it can be selected for a browser session.
-5. Selects another eligible provider when the current worker is unavailable or its quota is exhausted.
-6. Returns a data-continuity classification rather than claiming cross-runtime migration is seamless.
+    GRIXDROID_NREDROID_AGENT_TOKEN=<same-long-random-secret>
+    GRIXDROID_NREDROID_AGENT_HOST=127.0.0.1
+    GRIXDROID_NREDROID_AGENT_PORT=8091
+    GRIXDROID_NREDROID_DATA_ROOT=/var/lib/grixdroid/nredroid
+    GRIXDROID_NREDROID_GPU_MODE=guest
+    GRIXDROID_NREDROID_DEVICE_CPUS=2
+    GRIXDROID_NREDROID_DEVICE_MEMORY_GIB=3
 
-The priority is a scheduling default, not a performance benchmark. A provider can override it with an explicit numeric priority. The healthiest provider that meets the requested capability and capacity constraints wins.
+Start the host agent from this repository:
 
-This remains a **selection foundation**, not a production integration with Supabase worker registration, a Codespaces lifecycle API, Nredroid provisioning, Cuttlefish enrollment, quota telemetry, lease handoff or the device UI. The existing worker queue currently registers `android-emulator` workers; provider-specific registration and capability reporting still need to be wired into that path.
+    npm run nredroid-agent
 
-## Critical data limitation
+The default bind address is loopback. If the provider service runs on another machine, connect them through a private network/VPN or a TLS reverse proxy with network restrictions. Do **not** expose the agent, Docker control, or ADB ports directly to the public internet. ADB is bound to `127.0.0.1` on the worker host only.
 
-Android Emulator AVD userdata, Cuttlefish userdata and Nredroid/Redroid `/data` are not interchangeable raw disk formats. They can differ in partition layout, encryption, Android version and hardware configuration. Do not copy one runtime's raw userdata image over another and claim the apps and sessions migrated.
+On the provider-service host, configure the same token and private agent URL. Add Nredroid to `PROVIDER_POOL_CONFIG_JSON`, for example:
 
-The safe first failover contract is:
+    [
+      {
+        "id": "nredroid",
+        "enabled": true,
+        "health": "healthy",
+        "maxConcurrent": 2,
+        "maxSessionSeconds": 18000,
+        "vcpusPerDevice": 2,
+        "memoryGibPerDevice": 3,
+        "monthlyVcpuHours": 100,
+        "monthlyMemoryGibHours": 150,
+        "remainingVcpuHours": 100,
+        "remainingMemoryGibHours": 150
+      }
+    ]
 
-- Preserve the old provider's persistent volume and mark it suspended; do not delete it merely because its compute quota is exhausted.
-- Start a destination device on the next eligible provider.
-- Restore only user-exported files, APKs and app data supported by the relevant Android/app backup mechanisms.
-- Require sign-in again where credentials or app-private state cannot be migrated safely.
-- Keep the original volume available for same-provider resume, subject to the host/provider's quota and retention policy.
+These quota numbers are operator-configured limits, not live cloud credits. Set them to match the actual host and your own resource budget. The host agent independently applies the configured per-device CPU and memory limits.
 
-Seamless cross-runtime migration needs a tested, runtime-specific migration adapter and compatibility matrix. It is not implemented by the selector.
+### Apply the database migration
 
-## Free-compute and infrastructure boundaries
+Apply `supabase/migrations/20261203100000_grixdroid_nredroid_provider.sql` to the connected Supabase project before enabling Nredroid. Provider registry RPCs remain service-role-only; never expose the service-role key or worker token to the browser.
 
-- Emuly consumes GitHub Codespaces monthly core-hours; the allowance is not a guaranteed 4–5 hours every day. A four-core Codespace consumes four core-hours for each wall-clock hour. Stopping preserves the Codespace disk; deleting it does not.
-- Nredroid is open source, but it does not supply a free Linux host, GPU, disk or bandwidth. Docker/Kubernetes do not create compute capacity. A suitable Linux kernel and, for GPU acceleration, compatible host GPU/driver are required.
-- Cuttlefish is open source, but it also needs a Linux KVM host and real CPU/RAM/disk/network resources.
-- Railway and Supabase remain the control plane; they do not provide the Android KVM/GPU host.
+### Provider API
 
-## Implementation status
+All routes below require the provider service bearer token:
 
-Implemented in this branch:
-- Provider selection recognizes `nredroid`.
-- Nredroid is eligible only when it is online, has fresh heartbeat/capacity/quota and advertises all requested capabilities.
-- Tests cover Nredroid selection when browser streaming is advertised and rejection when it is not.
-- Existing Emuly/Cuttlefish selection and explicit data-continuity classifications remain.
+- `GET /v1/nredroid/health` — live host Docker/Binder health.
+- `GET /v1/nredroid/devices` — containers enrolled by this agent.
+- `POST /v1/nredroid/devices` — create an Android container and register it as provisioning.
+- `GET /v1/nredroid/devices/{id}` — read the worker's container state.
+- `POST /v1/nredroid/devices/{id}/verify` — verify Android boot, ADB and persistent storage.
+- `POST /v1/nredroid/devices/{id}/start|pause|resume|stop` — lifecycle.
+- `POST /v1/provision` — generic scheduler provisioning.
+- `POST /v1/failover` — provision a replacement on a different eligible provider.
 
-Not yet implemented:
-- Actual Nredroid worker image/host provisioning and enrollment.
-- Browser streaming, audio, touch, keyboard, clipboard and resize adapter for Nredroid.
-- Supabase schema/worker queue integration, heartbeat/quota reporting and lease transfer.
-- Automated cross-runtime backup/restore.
-- End-to-end device session tests and production deployment.
+### Browser streaming is still a blocker
+
+The host agent can boot Android and verify ADB/storage. It does **not** yet run the GRIXDroid scrcpy-to-WHIP/WebRTC pipeline, expose a browser stream URL, or provide browser touch/keyboard/clipboard/audio control. The existing Nredroid upstream README also says its Cuttlefish-derived WebRTC work is planned. For that reason:
+
+- Nredroid may be provisioned for host/runtime testing, but it remains `provisioning`, not `ready`.
+- The provider service returns `NREDROID_STREAM_ADAPTER_NOT_READY` if anything tries to mark it ready prematurely.
+- The Nredroid `/stream` route returns `NREDROID_STREAM_GATEWAY_NOT_READY`.
+- A health URL by itself is not enough. A future adapter must create and revoke authenticated stream sessions, verify live video, and wire touch/keyboard/audio/clipboard before this gate can be removed.
+
+## Provider failover and persistent data
+
+`POST /v1/failover` accepts the failed `providerId` and `externalId` plus the new session request. It excludes the failed provider, provisions on another eligible provider, and marks the old node `cooldown` after the replacement exists. The old node's registry metadata and persistent volume are retained. The endpoint does not copy Android userdata.
+
+Android Emulator AVD userdata, Cuttlefish userdata and Nredroid/Redroid `/data` are not interchangeable raw disk formats. Cross-runtime failover therefore returns `reinstall-and-restore-supported-data-only`: restore supported exports/APKs and sign in again where app-private state cannot be migrated. Same-provider resume remains the preferred way to keep a device's installed apps and data.
+
+This is an explicit failover operation, not yet a background auto-failover controller. A monitor still needs to detect a failed session, decide when to invoke the endpoint, and reconnect the client to the new device.
+
+## Other runtime comparison
+
+| Runtime | Strength | Requirements and limitation |
+|---|---|---|
+| Nredroid | Multi-container Android instances; persistent host-mounted data | Linux + Binder + Docker; browser stream/control adapter not implemented in this branch |
+| Cuttlefish | Full virtual Android device; upstream browser WebRTC viewer | Linux KVM host; provider-service adapter/enrollment not implemented here |
+| Emuly | Convenient free-quota development experiment | GitHub Codespaces quota is monthly core-hours, not guaranteed daily hours; current GitHub adapter is CI dispatch only, not a persistent interactive device |
+
+Neither an open-source runtime nor Kubernetes supplies free compute. Railway/Supabase are control-plane services, not Android KVM/GPU hosts. GitHub Codespaces Free allowance is finite and four-core machines consume four core-hours per wall-clock hour.
 
 ## Verification
 
-Run the selector tests with:
+Run the focused provider tests:
 
-    node --test server/provider-failover.test.mjs
+    node --test server/provider-adapters.test.mjs server/provider-scheduler.test.mjs server/provider-pool.test.mjs server/provider-service.test.mjs server/provider-registry.test.mjs
 
-Do not expose a provider as available until it sends a fresh heartbeat, declares real capacity and advertises capabilities that have been verified end to end.
+The GitHub Actions workflow `.github/workflows/provider-pool-tests.yml` runs the same focused suite on pull requests. A successful test run does not replace testing on a real Linux/Binder host or an end-to-end browser stream test.

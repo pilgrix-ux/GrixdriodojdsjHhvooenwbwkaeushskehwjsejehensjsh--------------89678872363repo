@@ -335,9 +335,10 @@ test('stream links go only to the owner of a verified phone and never reach the 
   assert.equal(stack.instaCalls.some((c) => c.endsWith('/desktop/stream')), false);
 
   const response = await stack.call('/devices/' + MACHINE_A + '/stream', { method: 'POST', body: { viewOnly: false, ttlSeconds: 86400 } });
-  assert.equal(response.status, 200);
+  const responseBody = await response.clone().text();
+  assert.equal(response.status, 200, 'stream response: ' + responseBody + '; provider calls: ' + JSON.stringify(stack.providerCalls));
   assert.match(response.headers.get('cache-control'), /no-store/);
-  assert.deepEqual(await response.json(), { url: SECRET_URL, expiresAt: '2026-12-02T21:00:00Z' });
+  assert.deepEqual(JSON.parse(responseBody), { url: SECRET_URL, expiresAt: '2026-12-02T21:00:00Z' });
   assert.equal(JSON.parse(stack.providerCalls.at(-1).body).ttlSeconds, 600);
   assert.equal(JSON.stringify(stack.registry.nodes).includes('STREAM-LINK-SECRET'), false);
   assert.equal(stack.logs.join('\n').includes('STREAM-LINK-SECRET'), false);

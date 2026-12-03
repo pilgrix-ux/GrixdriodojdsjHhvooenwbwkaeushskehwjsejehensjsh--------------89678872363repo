@@ -110,6 +110,47 @@ export function createCustomerRoutes({ pool, instabox, readJson, send, intIn, al
     }
   }
 
+  // Put the actual Android display on the desktop surface, rather than leaving the
+  // viewer on the Linux host with a Chromium window. scrcpy mirrors Redroid over ADB.
+  async function ensureAndroidScreenWindow(machineId) {
+    const command = [
+      'set -eu',
+      'if ! command -v scrcpy >/dev/null 2>&1; then',
+      '  if [ "$(id -u)" -eq 0 ]; then',
+      '    apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq scrcpy',
+      '  elif command -v sudo >/dev/null 2>&1; then',
+      '    sudo -n apt-get update -qq && sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq scrcpy',
+      '  else',
+      '    echo "SCRCPY_INSTALL_PERMISSION_DENIED" >&2; exit 70',
+      '  fi',
+      'fi',
+      'serial="$(adb devices | awk \'NR>1 && $2=="device" && $1=="emulator-5554" {print $1; exit}\')"',
+      'if [ -z "$serial" ]; then serial="$(adb devices | awk \'NR>1 && $2=="device" {print $1; exit}\')"; fi',
+      'if [ -z "$serial" ]; then adb connect 127.0.0.1:5555 >/dev/null 2>&1 || true; sleep 1; serial="$(adb devices | awk \'NR>1 && $2=="device" {print $1; exit}\')"; fi',
+      '[ -n "$serial" ] || { echo "ANDROID_ADB_DEVICE_NOT_FOUND" >&2; exit 71; }',
+      'export DISPLAY=:1',
+      'mkdir -p "$HOME/.grixdroid"',
+      'pkill -x scrcpy >/dev/null 2>&1 || true',
+      'nohup scrcpy --serial "$serial" --no-audio --stay-awake --max-size=960 --video-bit-rate=3M --fullscreen --always-on-top --window-title="GRIXDroid Android" > "$HOME/.grixdroid/scrcpy.log" 2>&1 </dev/null &',
+      'for i in $(seq 1 10); do if xdotool search --onlyvisible --name "GRIXDroid Android" >/dev/null 2>&1; then exit 0; fi; sleep 1; done',
+      'cat "$HOME/.grixdroid/scrcpy.log" >&2 || true',
+      'echo "ANDROID_SCREEN_WINDOW_NOT_VISIBLE" >&2; exit 72',
+    ].join('\n');
+
+    const result = await instabox.exec(machineId, command, { timeoutSeconds: 35 });
+    if (result?.timedOut || result?.exitCode !== 0) {
+      const detail = String(result?.stderr || result?.stdout || '').trim().slice(-900);
+      throw Object.assign(new Error(
+        detail.includes('SCRCPY_INSTALL_PERMISSION_DENIED')
+          ? 'The Android mirror needs scrcpy, but this machine could not install it.'
+          : detail.includes('ANDROID_ADB_DEVICE_NOT_FOUND')
+            ? 'The Android display is not visible to ADB yet. Sync status and retry.'
+            : 'The Android mirror could not open on the desktop.' + (detail ? ' ' + detail : ''),
+      ), { status: 502, code: 'ANDROID_SCREEN_MIRROR_FAILED' });
+    }
+    return true;
+  }
+
   return async function handleCustomer(request, url, response) {
     const path = url.pathname;
     if (!path.startsWith('/v1/customer/instabox/')) return false;
@@ -187,6 +228,7 @@ export function createCustomerRoutes({ pool, instabox, readJson, send, intIn, al
       // running before requesting a view link. Both operations preserve the existing machine/data.
       await optimizeAndroidDisplay(machineId);
       await instabox.ensureDesktopRunning(machineId);
+      await ensureAndroidScreenWindow(machineId);
       // Returned once, to this owner only. Never stored or logged; the caller must treat it as a bearer credential.
       const link = await instabox.desktopStreamUrl(machineId, { viewOnly: input.viewOnly === true, ttlSeconds: intIn(input.ttlSeconds, 60, 600, 600) });
       send(response, 200, { url: link.url, expiresAt: link.expiresAt });

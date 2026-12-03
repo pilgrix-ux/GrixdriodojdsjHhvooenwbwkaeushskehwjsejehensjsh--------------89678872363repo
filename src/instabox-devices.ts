@@ -144,6 +144,7 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
         limited: 'Native app: some features may be limited',
         'web-only': 'Use the official web version',
       };
+      const readyDevice = devices.find((device) => device.verified);
       for (const app of apps) {
         const item = el('div', 'grix-instabox-compatibility-item');
         const copy = el('div');
@@ -163,7 +164,6 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
         item.append(copy);
         links.append(item);
       }
-      const readyDevice = devices.find((device) => device.verified);
       const fallbackNote = el('p', 'grix-instabox-compatibility-footnote', 'Open in phone launches the official website inside Chrome on your virtual Android screen. WhatsApp Web may need Chrome desktop-site mode and account linking. Browser versions do not provide every native feature, such as all push notifications or background calling.');
       compatibility.replaceChildren(heading, explanation, constraints, links, fallbackNote);
     } else {

@@ -96,6 +96,7 @@ export function createProviderService({ env = process.env, logger = console, ada
     nredroid: { agentUrl: env.GRIXDROID_NREDROID_AGENT_URL, token: env.GRIXDROID_NREDROID_AGENT_TOKEN, fetchImpl },
   });
   const instabox = adapters.find((adapter) => adapter.id === 'instabox');
+  const nredroid = adapters.find((adapter) => adapter.id === 'nredroid');
   const pool = new DistributedProviderPool({
     adapters,
     registry,
@@ -218,6 +219,43 @@ export function createProviderService({ env = process.env, logger = console, ada
     return false;
   }
 
+  async function handleNredroid(request, url, response) {
+    if (!nredroid) return false;
+    const path = url.pathname;
+    if (request.method === 'GET' && path === '/v1/nredroid/health') {
+      return send(response, 200, await nredroid.health()), true;
+    }
+    if (request.method === 'GET' && path === '/v1/nredroid/devices') {
+      return send(response, 200, await nredroid.listDevices()), true;
+    }
+    if (request.method === 'POST' && path === '/v1/nredroid/devices') {
+      const input = await readJson(request);
+      const sessionSeconds = intIn(input.sessionSeconds, 60, nredroid.maxSessionSeconds, nredroid.maxSessionSeconds);
+      return send(response, 202, await pool.provision({ ...input, sessionSeconds, providerId: 'nredroid' })), true;
+    }
+    const match = path.match(/^\/v1\/nredroid\/devices\/(nr_[a-f0-9-]{36})(?:\/(verify|start|pause|resume|stop|stream))?$/i);
+    if (!match) return false;
+    const [, externalId, action] = match;
+    const node = await pool.findNode('nredroid', externalId);
+    if (!node) throw Object.assign(new Error('Nredroid device is not registered in GRIXDroid.'), { status: 404, code: 'NODE_NOT_REGISTERED' });
+    if (request.method === 'GET' && !action) return send(response, 200, await nredroid.getMachine(externalId)), true;
+    if (request.method === 'POST' && action === 'verify') {
+      const input = await readJson(request);
+      return send(response, 200, await pool.verify('nredroid', externalId, {
+        timeoutMs: intIn(input.timeoutMs, 1000, 300000, 60000), failOpen: input.failOpen === true,
+      })), true;
+    }
+    if (request.method === 'POST' && ['start', 'pause', 'resume', 'stop'].includes(action)) {
+      return send(response, 200, await pool.lifecycle('nredroid', externalId, action)), true;
+    }
+    if (action === 'stream') {
+      const error = new Error('Nredroid browser streaming is not integrated yet. The Android container can run, but GRIXDroid will not claim the phone is browser-ready until its stream gateway is connected and verified.');
+      error.status = 503; error.code = 'NREDROID_STREAM_GATEWAY_NOT_READY';
+      throw error;
+    }
+    return false;
+  }
+
   const handleCustomer = createCustomerRoutes({ pool, instabox, readJson, send, intIn, allowPaidPlan: env.INSTABOX_ALLOW_PAID_PLAN === 'true' });
 
   const server = createServer(async (request, response) => {
@@ -236,6 +274,7 @@ export function createProviderService({ env = process.env, logger = console, ada
         });
       }
       if (url.pathname.startsWith('/v1/customer/instabox/') && await handleCustomer(request, url, response)) return;
+      if (url.pathname.startsWith('/v1/nredroid/') && await handleNredroid(request, url, response)) return;
       if (url.pathname.startsWith('/v1/instabox/') && await handleInstaBox(request, url, response)) return;
       if (request.method === 'POST' && url.pathname === '/v1/provision') {
         const input = await readJson(request);

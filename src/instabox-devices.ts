@@ -149,10 +149,17 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
         copy.append(link);
+        const launch = el('button', 'grix-cloud-secondary', 'Open in phone');
+        launch.type = 'button';
+        launch.disabled = !readyDevice || busyId === readyDevice.id;
+        launch.title = readyDevice ? 'Open ' + app.webLabel + ' inside Chrome on Android' : 'Open a verified Android phone first';
+        launch.addEventListener('click', () => { void launchInPhone(app === info.appCompatibility.whatsapp ? 'whatsapp' : app === info.appCompatibility.tiktok ? 'tiktok' : 'youtube', app.webLabel); });
+        copy.append(launch);
         item.append(copy);
         links.append(item);
       }
-      const fallbackNote = el('p', 'grix-instabox-compatibility-footnote', 'These links open the official web versions in a browser tab. To use them inside the virtual phone, open Chrome on Android and enter the same web address. WhatsApp Web requires you to link your account.');
+      const readyDevice = devices.find((device) => device.verified);
+      const fallbackNote = el('p', 'grix-instabox-compatibility-footnote', 'Open in phone launches the official website inside Chrome on your virtual Android screen. WhatsApp Web may need Chrome desktop-site mode and account linking. Browser versions do not provide every native feature, such as all push notifications or background calling.');
       compatibility.replaceChildren(heading, explanation, constraints, links, fallbackNote);
     } else {
       compatibility.replaceChildren();
@@ -160,6 +167,35 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
 
     createButton.disabled = !plan?.canCreate || creating;
     createButton.title = plan?.canCreate ? '' : creationNote(plan);
+  }
+
+  async function launchInPhone(appId: string, label: string): Promise<void> {
+    const device = devices.find((candidate) => candidate.verified);
+    if (!device) {
+      notify('Open a verified Android phone first.', 'info');
+      return;
+    }
+    const run = generation;
+    busyId = device.id;
+    setStatus('Opening ' + label + ' inside Chrome on Android…', 'loading');
+    renderFacts();
+    renderDevices();
+    try {
+      await client.launchWebApp(device.id, appId);
+      if (run !== generation) return;
+      setStatus(label + ' opened inside Chrome on your Android phone. Sign in there if needed.', 'info');
+      notify(label + ' opened inside your Android phone.', 'success');
+    } catch (error) {
+      if (run !== generation) return;
+      setStatus(errorText(error), 'error');
+      notify(errorText(error), 'error');
+    } finally {
+      if (run === generation) {
+        busyId = null;
+        renderFacts();
+        renderDevices();
+      }
+    }
   }
 
   function renderScreenPlaceholder(message: string): void {
@@ -289,6 +325,7 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
         const result = await client.verify(id);
         if (run !== generation) return;
         devices = devices.map((d) => (d.id === id ? result.device : d));
+        renderFacts();
         renderDevices();
         if (result.ready) {
           if (announce || round > 0) notify('The phone passed every check and is ready to open.', 'success');

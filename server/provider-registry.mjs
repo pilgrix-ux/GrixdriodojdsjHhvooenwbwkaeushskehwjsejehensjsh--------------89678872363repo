@@ -1,5 +1,5 @@
 const required = (v, label) => { if (!v) throw new Error(label + ' is required.'); return v; };
-const JWT_SHAPE = /^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$/;
+const JWT_SHAPE = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 
 async function rpc(config, name, args = {}) {
   const apiKey = required(config.apiKey, 'SUPABASE_API_KEY');
@@ -22,7 +22,7 @@ async function rpc(config, name, args = {}) {
   }
 
   const fetchImpl = config.fetchImpl || globalThis.fetch;
-  const response = await fetchImpl(config.url.replace(/\\/+$/, '') + '/rest/v1/rpc/' + name, {
+  const response = await fetchImpl(config.url.replace(/\/+$/, '') + '/rest/v1/rpc/' + name, {
     method: 'POST',
     headers,
     body: JSON.stringify(args),

@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feat/distributed-provider-pool
+      - feat/provider-failover-cuttlefish-emuly
   pull_request:
   workflow_dispatch:
 

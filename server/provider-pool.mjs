@@ -185,6 +185,13 @@ export class DistributedProviderPool {
     if (!adapter || !adapter.interactiveAndroid || !adapter.persistentStorage) {
       throw new Error('Provider is not eligible for persistent interactive Android sessions.');
     }
+    if (providerId === 'nredroid' && (adapter.supportsBrowserStreaming !== true ||
+        typeof adapter.streamUrl !== 'function' || typeof adapter.revokeStream !== 'function')) {
+      const error = new Error('Nredroid cannot become ready until its browser streaming and session-control adapter is implemented and verified.');
+      error.code = 'NREDROID_STREAM_ADAPTER_NOT_READY';
+      error.status = 503;
+      throw error;
+    }
     const missing = READY_CHECKS.filter((key) => handshake[key] !== true);
     if (missing.length) {
       const error = new Error('Android worker handshake is incomplete: ' + missing.join(', ') + '.');

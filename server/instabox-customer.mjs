@@ -110,7 +110,9 @@ export function createCustomerRoutes({ pool, instabox, readJson, send, intIn, al
       'serial="$(adb devices | awk \'NR>1 && $2=="device" && $1=="emulator-5554" {print $1; exit}\')"; ' +
       '[ -n "$serial" ] || serial="$(adb devices | awk \'NR>1 && $2=="device" {print $1; exit}\')"; ' +
       '[ -n "$serial" ] || exit 0; ' +
-      'adb -s "$serial" shell wm size 540x960 && adb -s "$serial" shell wm density 240';
+      // Software rendering is the bottleneck on this Redroid template, so use a lighter
+      // 480x854 logical display and slightly lower density. This is reversible with wm reset.
+      'adb -s "$serial" shell wm size 480x854 && adb -s "$serial" shell wm density 200';
     try {
       const result = await instabox.exec(machineId, command, { timeoutSeconds: 5 });
       return result?.exitCode === 0 && !result?.timedOut;
@@ -169,7 +171,9 @@ export function createCustomerRoutes({ pool, instabox, readJson, send, intIn, al
       'export DISPLAY=:"$display"',
       'mkdir -p "$HOME/.grixdroid"',
       'pkill -x scrcpy >/dev/null 2>&1 || true',
-      'nohup scrcpy --serial "$serial" --no-audio --stay-awake --max-size=960 --video-bit-rate=3M --fullscreen --always-on-top --window-title="GRIXDroid Android" > "$HOME/.grixdroid/scrcpy.log" 2>&1 </dev/null &',
+      // Lower capture size, frame rate and bitrate to reduce CPU encode/network load on the
+      // software-rendered cloud phone. scrcpy preserves the phone aspect ratio automatically.
+      'nohup scrcpy --serial "$serial" --no-audio --stay-awake --max-size=720 --max-fps=24 --video-bit-rate=2M --fullscreen --always-on-top --window-title="GRIXDroid Android" > "$HOME/.grixdroid/scrcpy.log" 2>&1 </dev/null &',
       'for i in $(seq 1 12); do if xdotool search --onlyvisible --name "GRIXDroid Android" >/dev/null 2>&1; then exit 0; fi; sleep 1; done',
       'cat "$HOME/.grixdroid/scrcpy.log" >&2 || true',
       'echo "ANDROID_SCREEN_WINDOW_NOT_VISIBLE" >&2; exit 72',

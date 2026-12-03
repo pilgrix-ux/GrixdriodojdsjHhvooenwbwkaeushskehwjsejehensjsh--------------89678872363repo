@@ -246,17 +246,23 @@ export class DistributedProviderPool {
     if (!adapter) throw new Error('Unknown provider: ' + providerId);
     if (!['start', 'pause', 'resume', 'stop'].includes(action)) throw new Error('Unsupported lifecycle action.');
 
-    // Resolve the registered node before contacting the provider. Starting or resuming never grants
-    // a fresh runtime window: it must fit inside the absolute deadline created at provisioning.
+    // Reuse the same provider machine and disk. A 2-hour window limits one active run;
+    // it is not a lifetime expiry for the device. When a stopped/paused device is opened
+    // after its previous window ended, grant a new bounded window instead of forcing a
+    // destructive re-provision. Pausing/resuming within a live window keeps its deadline.
     const current = await this.findNode(providerId, externalId);
     if (!current) throw new Error('Provider node is not registered.');
+    let sessionExpiresAt = current.session_expires_at || null;
+    let renewedWindowSeconds = null;
     if (action === 'start' || action === 'resume') {
-      const deadline = Date.parse(current.session_expires_at || '');
-      if (!Number.isFinite(deadline) || deadline <= this.now()) {
-        const error = new Error('This Android session has expired and cannot be restarted. Create a new session within the provider plan limits.');
-        error.code = 'SESSION_EXPIRED';
-        error.status = 409;
-        throw error;
+      const now = this.now();
+      const deadline = Date.parse(sessionExpiresAt || '');
+      if (!Number.isFinite(deadline) || deadline <= now) {
+        const providerMaximum = Number(adapter.maxSessionSeconds);
+        const windowSeconds = Math.max(60, Math.min(2 * 60 * 60,
+          Number.isFinite(providerMaximum) && providerMaximum > 0 ? providerMaximum : 2 * 60 * 60));
+        sessionExpiresAt = new Date(now + windowSeconds * 1000).toISOString();
+        renewedWindowSeconds = windowSeconds;
       }
     }
 
@@ -266,10 +272,16 @@ export class DistributedProviderPool {
     await this.registry.upsertProviderNode({
       providerId, externalId, label: current.label,
       state: STATE_BY_ACTION[action],
-      // Pause, stop, start and resume all preserve the single absolute session deadline.
-      sessionExpiresAt: current.session_expires_at,
+      // This timestamp is refreshed only after an expired session is explicitly started
+      // again. No call extends a still-active run or changes/destroys the stored machine disk.
+      sessionExpiresAt,
       capabilities: current.capabilities,
-      resourceSnapshot: { ...current.resource_snapshot, lastLifecycleAction: action, lastLifecycleAt: new Date(this.now()).toISOString() },
+      resourceSnapshot: {
+        ...current.resource_snapshot,
+        ...(renewedWindowSeconds ? { sessionSeconds: renewedWindowSeconds, sessionWindowRenewedAt: new Date(this.now()).toISOString() } : {}),
+        lastLifecycleAction: action,
+        lastLifecycleAt: new Date(this.now()).toISOString(),
+      },
     });
     return result;
   }

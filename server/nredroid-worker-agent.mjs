@@ -120,12 +120,18 @@ async function createDevice(input) {
   const height = Math.min(3200, Math.max(640, Math.floor(Number(input.height) || 1280)));
   const dpi = Math.min(640, Math.max(120, Math.floor(Number(input.dpi) || 320)));
   const port = await allocatePort();
+  const cpuLimit = Number(process.env.GRIXDROID_NREDROID_DEVICE_CPUS || 2);
+  const memoryLimitGiB = Number(process.env.GRIXDROID_NREDROID_DEVICE_MEMORY_GIB || 3);
+  if (!Number.isFinite(cpuLimit) || cpuLimit < 0.5 || cpuLimit > 16 ||
+      !Number.isFinite(memoryLimitGiB) || memoryLimitGiB < 1 || memoryLimitGiB > 32) {
+    throw Object.assign(new Error('Nredroid per-device CPU and memory limits are outside safe bounds.'), { status: 400 });
+  }
   await mkdir(dataPath, { recursive: true, mode: 0o700 });
   const args = [
     'run', '--detach', '--name', name, '--restart', 'unless-stopped',
     '--label', 'grixdroid.provider=nredroid', '--label', 'grixdroid.device-id=' + id,
     '--label', 'grixdroid.android-version=' + version,
-    '--privileged',
+    '--privileged', '--cpus', String(cpuLimit), '--memory', Math.ceil(memoryLimitGiB * 1024) + 'm',
     '--mount', 'type=bind,source=' + dataPath + ',target=/data',
     '--publish', '127.0.0.1:' + port + ':5555',
     image,

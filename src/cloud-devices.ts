@@ -258,7 +258,6 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
   const requestList = get<HTMLElement>('#grix-cloud-request-list');
   const accountLabel = get<HTMLElement>('#grix-cloud-account');
   const viewer = get<HTMLElement>('#grix-cloud-viewer');
-  const viewerStatus = get<HTMLElement>('#grix-cloud-viewer-status');
   const viewerInputStatus = get<HTMLElement>('#grix-cloud-viewer-input-status');
   const viewerVideo = get<HTMLVideoElement>('#grix-cloud-viewer-video');
   const viewerTextForm = get<HTMLFormElement>('#grix-cloud-viewer-text-form');

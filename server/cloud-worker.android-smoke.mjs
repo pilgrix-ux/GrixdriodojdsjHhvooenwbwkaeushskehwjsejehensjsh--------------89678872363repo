@@ -79,7 +79,7 @@ async function main() {
   await run(adb, ['start-server']);
 
   // Release the emulator-runner device so this worker owns the Android process.
-  const listedSerial = (line) => line.trim().split('\\t')[0].split(' ')[0];
+  const listedSerial = (line) => line.trim().split(String.fromCharCode(9))[0].split(' ')[0];
   const initialDevices = String((await run(adb, ['devices'])).stdout);
   const initialSerials = initialDevices.split(String.fromCharCode(10)).map(listedSerial).filter((serial) => serial.startsWith('emulator-'));
   for (const initialSerial of initialSerials) {

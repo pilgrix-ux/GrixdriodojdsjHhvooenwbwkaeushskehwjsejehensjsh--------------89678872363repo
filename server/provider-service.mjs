@@ -242,6 +242,11 @@ export function createProviderService({ env = process.env, logger = console, ada
         const result = await pool.provision(input);
         return send(response, 202, result);
       }
+      if (request.method === 'POST' && url.pathname === '/v1/failover') {
+        const input = await readJson(request);
+        const result = await pool.failover(input);
+        return send(response, 202, result);
+      }
       if (request.method === 'POST' && url.pathname === '/v1/readiness') {
         const input = await readJson(request);
         const result = await pool.markReady(input.providerId, input.externalId, input.handshake || {});

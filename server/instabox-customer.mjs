@@ -92,50 +92,20 @@ export function createCustomerRoutes({ pool, instabox, readJson, send, intIn, al
     return node;
   }
 
-  // The Free InstaBox Android image uses CPU software graphics. Reduce the physical
-  // pixel workload to at most 540x960 while scaling density by the same factor so
-  // controls retain approximately the same dp size. This is reversible with wm size reset.
+  // CPU software graphics are the main source of Android UI lag. Keep the same
+  // logical layout, but render 540x960 instead of 720x1280 (about 44% fewer pixels).
+  // This setting is reversible with: adb shell wm size reset && adb shell wm density reset.
   async function optimizeAndroidDisplay(machineId) {
+    const command =
+      'serial="$(adb devices | awk \'NR>1 && $2=="device" && $1=="emulator-5554" {print $1; exit}\')"; ' +
+      '[ -n "$serial" ] || serial="$(adb devices | awk \'NR>1 && $2=="device" {print $1; exit}\')"; ' +
+      '[ -n "$serial" ] || exit 0; ' +
+      'adb -s "$serial" shell wm size 540x960 && adb -s "$serial" shell wm density 240';
     try {
-      const listed = await instabox.exec(machineId, ['adb', 'devices'], { timeoutSeconds: 10 });
-      if (listed?.exitCode !== 0 || listed?.timedOut) return false;
-      const online = String(listed.stdout || '').split(String.fromCharCode(10)).slice(1)
-        .map((line) => line.trim().split(/\s+/))
-        .filter((parts) => parts.length >= 2 && parts[1] === 'device' && /^[A-Za-z0-9._:-]{1,64}$/.test(parts[0]));
-      const serial = online.find((parts) => parts[0] === 'emulator-5554')?.[0] || online[0]?.[0];
-      if (!serial) return false;
-
-      const [size, density] = await Promise.all([
-        instabox.exec(machineId, ['adb', '-s', serial, 'shell', 'wm', 'size'], { timeoutSeconds: 10 }),
-        instabox.exec(machineId, ['adb', '-s', serial, 'shell', 'wm', 'density'], { timeoutSeconds: 10 }),
-      ]);
-      if (size?.exitCode !== 0 || density?.exitCode !== 0 || size?.timedOut || density?.timedOut) return false;
-      const physicalSize = String(size.stdout || '').match(/Physical size:\s*(\d+)x(\d+)/);
-      const physicalDensity = String(density.stdout || '').match(/Physical density:\s*(\d+)/);
-      if (!physicalSize) return false;
-      const nativeWidth = Number(physicalSize[1]);
-      const nativeHeight = Number(physicalSize[2]);
-      const nativeDensity = Number(physicalDensity?.[1] || 320);
-      if (!(nativeWidth > 0 && nativeHeight > 0 && nativeDensity > 0)) return false;
-      const scale = Math.min(1, 540 / nativeWidth, 960 / nativeHeight);
-      const even = (value) => Math.max(2, Math.round(value / 2) * 2);
-      const width = even(nativeWidth * scale);
-      const height = even(nativeHeight * scale);
-      const targetDensity = Math.max(120, Math.round(nativeDensity * scale));
-      const currentSize = String(size.stdout || '').match(/Override size:\s*(\d+)x(\d+)/);
-      const currentDensity = String(density.stdout || '').match(/Override density:\s*(\d+)/);
-
-      if (!currentSize || Number(currentSize[1]) !== width || Number(currentSize[2]) !== height) {
-        const changed = await instabox.exec(machineId, ['adb', '-s', serial, 'shell', 'wm', 'size', width + 'x' + height], { timeoutSeconds: 10 });
-        if (changed?.exitCode !== 0 || changed?.timedOut) return false;
-      }
-      if (!currentDensity || Number(currentDensity[1]) !== targetDensity) {
-        const changed = await instabox.exec(machineId, ['adb', '-s', serial, 'shell', 'wm', 'density', String(targetDensity)], { timeoutSeconds: 10 });
-        if (changed?.exitCode !== 0 || changed?.timedOut) return false;
-      }
-      return true;
+      const result = await instabox.exec(machineId, command, { timeoutSeconds: 5 });
+      return result?.exitCode === 0 && !result?.timedOut;
     } catch {
-      // Keep the live-screen path available even if optional display scaling is unsupported.
+      // Scaling is an optimization, not a requirement for opening the phone.
       return false;
     }
   }

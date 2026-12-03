@@ -358,7 +358,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const { server, providers, pool } = createProviderService();
   const sweepExpiredSessions = () => {
     void pool.sweepExpired().then((expired) => {
-      if (expired.length) console.log('GRIXDroid expired provider sessions stopped: ' + expired.length);
+      const stopped = expired.filter((item) => item.stopped !== false).length;
+      const failed = expired.length - stopped;
+      if (expired.length) console.log('GRIXDroid expiry sweep: ' + stopped + ' stopped, ' + failed + ' cleanup failures.');
     }).catch((error) => {
       console.error('GRIXDroid provider expiry sweep failed: ' + (error instanceof Error ? error.message : String(error)));
     });

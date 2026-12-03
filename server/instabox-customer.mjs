@@ -173,7 +173,8 @@ export function createCustomerRoutes({ pool, instabox, readJson, send, intIn, al
       'pkill -x scrcpy >/dev/null 2>&1 || true',
       // Lower capture size, frame rate and bitrate to reduce CPU encode/network load on the
       // software-rendered cloud phone. scrcpy preserves the phone aspect ratio automatically.
-      'nohup scrcpy --serial "$serial" --no-audio --stay-awake --max-size=720 --max-fps=24 --video-bit-rate=2M --fullscreen --always-on-top --window-title="GRIXDroid Android" > "$HOME/.grixdroid/scrcpy.log" 2>&1 </dev/null &',
+      // Prefer text injection for normal typing and disable host-key auto-repeat while a key is held.
+      'nohup scrcpy --serial "$serial" --no-audio --stay-awake --max-size=720 --max-fps=24 --video-bit-rate=2M --prefer-text --no-key-repeat --fullscreen --always-on-top --window-title="GRIXDroid Android" > "$HOME/.grixdroid/scrcpy.log" 2>&1 </dev/null &',
       'for i in $(seq 1 12); do if xdotool search --onlyvisible --name "GRIXDroid Android" >/dev/null 2>&1; then exit 0; fi; sleep 1; done',
       'cat "$HOME/.grixdroid/scrcpy.log" >&2 || true',
       'echo "ANDROID_SCREEN_WINDOW_NOT_VISIBLE" >&2; exit 72',

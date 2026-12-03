@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createProviderAdapters, assessInstaBoxPlan, summarizeMachine, INSTABOX_ANDROID_FACTS } from './provider-adapters.mjs';
 import { checkInstaBoxAndroid } from './instabox-readiness.mjs';
+import { checkNredroidAndroid } from './nredroid-readiness.mjs';
 import { createCustomerRoutes } from './instabox-customer.mjs';
 import { DistributedProviderPool } from './provider-pool.mjs';
 import { ProviderRegistry } from './provider-registry.mjs';
@@ -26,7 +27,7 @@ export function parseProviderConfig(raw = process.env.PROVIDER_POOL_CONFIG_JSON 
   if (!Array.isArray(providers)) throw new Error('PROVIDER_POOL_CONFIG_JSON must be a JSON array.');
   const ids = new Set();
   for (const p of providers) {
-    if (!p || !['freestyle', 'instabox'].includes(p.id)) throw new Error('Only freestyle and instabox can be enabled for interactive Android.');
+    if (!p || !['freestyle', 'instabox', 'nredroid'].includes(p.id)) throw new Error('Unsupported provider id. Supported providers: freestyle, instabox and nredroid.');
     if (ids.has(p.id)) throw new Error('Duplicate provider configuration: ' + p.id);
     ids.add(p.id);
     for (const key of ['maxConcurrent', 'maxSessionSeconds', 'vcpusPerDevice', 'memoryGibPerDevice', 'monthlyVcpuHours', 'monthlyMemoryGibHours', 'remainingVcpuHours', 'remainingMemoryGibHours']) {
@@ -38,7 +39,10 @@ export function parseProviderConfig(raw = process.env.PROVIDER_POOL_CONFIG_JSON 
       if (Number(p.maxConcurrent) > INSTABOX_ANDROID_FACTS.freePlan.runningAtOnce) throw new Error('InstaBox maxConcurrent cannot exceed 1 on the Free plan (set INSTABOX_ALLOW_PAID_PLAN=true only for a paid plan).');
       if (Number(p.maxSessionSeconds) > INSTABOX_ANDROID_FACTS.freePlan.initialRunSeconds) throw new Error('InstaBox maxSessionSeconds cannot exceed 7200 on the Free plan.');
     }
-    if (p.enabled && p.id === 'freestyle' && !process.env.FREESTYLE_ANDROID_SNAPSHOT_ID) {
+    if (p.enabled && p.id === 'nredroid' && (!env.GRIXDROID_NREDROID_AGENT_URL || !env.GRIXDROID_NREDROID_AGENT_TOKEN)) {
+      throw new Error('GRIXDROID_NREDROID_AGENT_URL and GRIXDROID_NREDROID_AGENT_TOKEN are required before Nredroid can be enabled.');
+    }
+    if (p.enabled && p.id === 'freestyle' && !env.FREESTYLE_ANDROID_SNAPSHOT_ID) {
       throw new Error('FREESTYLE_ANDROID_SNAPSHOT_ID is required before Freestyle can be enabled.');
     }
   }
@@ -89,26 +93,39 @@ export function createProviderService({ env = process.env, logger = console, ada
   const adapters = injectedAdapters || createProviderAdapters({
     freestyle: { apiKey: env.FREESTYLE_API_KEY, snapshotId: env.FREESTYLE_ANDROID_SNAPSHOT_ID, fetchImpl },
     instabox: { apiKey: env.INSTABOX_API_KEY, allowPaidPlan: env.INSTABOX_ALLOW_PAID_PLAN === 'true', fetchImpl },
+    nredroid: { agentUrl: env.GRIXDROID_NREDROID_AGENT_URL, token: env.GRIXDROID_NREDROID_AGENT_TOKEN, fetchImpl },
   });
   const instabox = adapters.find((adapter) => adapter.id === 'instabox');
   const pool = new DistributedProviderPool({
     adapters,
     registry,
-    readinessChecks: { instabox: checkInstaBoxAndroid },
+    readinessChecks: { instabox: checkInstaBoxAndroid, nredroid: checkNredroidAndroid },
     // Live occupancy comes from the registry; the configured number can only raise it, never hide a running device.
     providerSnapshots: async () => {
       const nodes = await registry.listProviders();
-      return providers.map((p) => {
+      return Promise.all(providers.map(async (p) => {
         const adapter = adapters.find((a) => a.id === p.id);
+        let liveHealth = p.health;
+        let host = null;
+        if (p.enabled && p.id === 'nredroid') {
+          try {
+            host = await adapter.health();
+            liveHealth = host?.ok === true ? 'healthy' : 'unhealthy';
+          } catch {
+            liveHealth = 'unhealthy';
+          }
+        }
         return {
           ...p,
+          health: liveHealth,
           // Capabilities are facts about the adapter; configuration may only withhold them, never grant them.
           interactiveAndroid: Boolean(adapter?.interactiveAndroid) && p.interactiveAndroid !== false,
           persistentStorage: Boolean(adapter?.persistentStorage) && p.persistentStorage !== false,
           ...(adapter?.androidVersions ? { androidVersions: adapter.androidVersions } : {}),
+          ...(host ? { hostCapacity: host.host || null, hostKernel: host.kernel || null, hostGpu: host.gpu === true } : {}),
           running: Math.max(Number(p.running) || 0, nodes.filter((n) => n.provider_id === p.id && COUNTED_NODE_STATES.has(n.node_state)).length),
         };
-      });
+      }));
     },
   });
 

@@ -273,7 +273,67 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
     frame.allow = 'clipboard-read; clipboard-write; fullscreen';
     frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-pointer-lock');
     frame.src = url;
-    viewer.replaceChildren(bar, frame);
+
+    // Mobile browser desktop viewers may emit both touch and compatibility mouse input.
+    // Offer a direct ADB touch path on touch devices so one pointer-up becomes one Android tap.
+    const supportsTouch = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
+    let directTouch = supportsTouch;
+    const touchMode = el('button', 'grix-cloud-secondary', directTouch ? 'Direct touch: On' : 'Direct touch: Off');
+    touchMode.type = 'button';
+    touchMode.hidden = !supportsTouch;
+    const touchLayer = el('div', 'grix-instabox-touch-layer');
+    touchLayer.hidden = !directTouch;
+    touchLayer.setAttribute('aria-label', 'Tap or swipe to control the Android screen');
+    const screenWrap = el('div', 'grix-instabox-screen-wrap');
+    screenWrap.append(frame, touchLayer);
+    bar.append(touchMode);
+    touchMode.addEventListener('click', () => {
+      directTouch = !directTouch;
+      touchLayer.hidden = !directTouch;
+      frame.style.pointerEvents = directTouch ? 'none' : 'auto';
+      touchMode.textContent = directTouch ? 'Direct touch: On' : 'Direct touch: Off';
+    });
+
+    let touchStart: { pointerId: number; x: number; y: number; at: number } | null = null;
+    const touchPoint = (event: PointerEvent): { x: number; y: number } | null => {
+      const rect = touchLayer.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      const x = (event.clientX - rect.left) / rect.width;
+      const y = (event.clientY - rect.top) / rect.height;
+      if (x < 0 || x > 1 || y < 0 || y > 1) return null;
+      return { x, y };
+    };
+    touchLayer.addEventListener('contextmenu', (event) => event.preventDefault());
+    touchLayer.addEventListener('pointerdown', (event) => {
+      if (!directTouch || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+      const point = touchPoint(event);
+      if (!point) return;
+      touchStart = { pointerId: event.pointerId, ...point, at: Date.now() };
+      touchLayer.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    });
+    touchLayer.addEventListener('pointerup', (event) => {
+      const start = touchStart;
+      if (!start || start.pointerId !== event.pointerId || !directTouch) return;
+      touchStart = null;
+      event.preventDefault();
+      const end = touchPoint(event);
+      if (!end) return;
+      const distance = Math.hypot(end.x - start.x, end.y - start.y);
+      const command = distance > 0.02
+        ? { type: 'swipe' as const, x: start.x, y: start.y, endX: end.x, endY: end.y, durationMs: Math.min(900, Math.max(120, Date.now() - start.at)) }
+        : { type: 'tap' as const, x: end.x, y: end.y };
+      void client.input(device.id, command).catch((error) => {
+        const detail = errorText(error);
+        setStatus('Android touch input failed: ' + detail, 'error');
+        notify(detail, 'error');
+      });
+    });
+    touchLayer.addEventListener('pointercancel', () => { touchStart = null; });
+    touchLayer.addEventListener('lostpointercapture', () => { touchStart = null; });
+    if (directTouch) frame.style.pointerEvents = 'none';
+
+    viewer.replaceChildren(bar, screenWrap);
     newLink.addEventListener('click', () => { void openPhone(device); });
     close.addEventListener('click', () => stopStream(true));
     const tick = (): void => {

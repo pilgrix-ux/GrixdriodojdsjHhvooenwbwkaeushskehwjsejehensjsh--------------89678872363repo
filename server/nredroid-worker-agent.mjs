@@ -185,7 +185,7 @@ async function listOrGet(id) {
   return inspect(id);
 }
 
-function authorized(request) {
+function authorized(request, token = TOKEN) {
   const supplied = String(request.headers.authorization || '').replace(/^Bearer\s+/i, '');
   const a = Buffer.from(supplied); const b = Buffer.from(TOKEN);
   return Boolean(TOKEN) && a.length === b.length && timingSafeEqual(a, b);
@@ -215,7 +215,7 @@ export function createNredroidWorkerAgent({ env = process.env, logger = console 
   const server = createServer(async (request, response) => {
     const url = new URL(request.url || '/', 'http://localhost');
     if (request.method === 'GET' && url.pathname === '/healthz') return send(response, 200, { ok: true, service: 'grixdroid-nredroid-worker' });
-    if (!authorized(request)) return send(response, 401, { error: 'Unauthorized.' });
+    if (!authorized(request, env.GRIXDROID_NREDROID_AGENT_TOKEN)) return send(response, 401, { error: 'Unauthorized.' });
     try {
       if (request.method === 'GET' && url.pathname === '/api/v1/health') return send(response, 200, await health());
       if (request.method === 'GET' && url.pathname === '/api/v1/devices') return send(response, 200, { devices: await listDevices() });

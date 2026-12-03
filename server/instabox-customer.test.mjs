@@ -32,6 +32,7 @@ function node(externalId, ownerId, state = 'ready', extra = {}) {
 /** Browser -> proxy -> provider service -> stubbed InstaBox, all in process with real HTTP between the first three. */
 async function startStack(t, { nodes = [], usage = freeUsage, env: envOverride = {} } = {}) {
   const instaCalls = [];
+  const execCommands = [];
   const logs = [];
   const supabaseCalls = [];
   const providerCalls = [];
@@ -42,7 +43,11 @@ async function startStack(t, { nodes = [], usage = freeUsage, env: envOverride =
     const json = (body, status = 200) => ({ ok: status < 400, status, text: async () => JSON.stringify(body) });
     if (path === '/v1/usage') return json(usage);
     if (path === '/v1/machines' && method === 'POST') return json({ id: 'op1', machineId: MACHINE_A, state: 'queued' }, 202);
-    if (path.endsWith('/exec') && method === 'POST') return json({ stdout: 'Starting: Intent { act=android.intent.action.VIEW }\\n', stderr: '', exitCode: 0, timedOut: false, truncated: false });
+    if (path.endsWith('/exec') && method === 'POST') {
+      const payload = JSON.parse(options.body || '{}');
+      if (typeof payload.cmd === 'string') execCommands.push(payload.cmd);
+      return json({ stdout: 'Starting: Intent { act=android.intent.action.VIEW }\\n', stderr: '', exitCode: 0, timedOut: false, truncated: false });
+    }
     if (path.endsWith('/desktop') && method === 'POST') return json({ running: true });
     if (path.endsWith('/desktop/stream')) return method === 'DELETE' ? json({}) : json({ url: SECRET_URL, expiresAt: '2026-12-02T21:00:00Z' });
     if (/^\/v1\/machines\/m_[a-z2-7]{26}$/.test(path)) return json({ id: path.split('/').pop(), name: 'x', state: 'running' });
@@ -104,7 +109,7 @@ async function startStack(t, { nodes = [], usage = freeUsage, env: envOverride =
     headers: { authorization: 'Bearer ' + SERVICE_TOKEN, 'x-grix-owner-id': ownerId, 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  return { call, base, registry, instaCalls, logs, supabaseCalls, providerCalls, providerOrigin, asProvider };
+  return { call, base, registry, instaCalls, execCommands, logs, supabaseCalls, providerCalls, providerOrigin, asProvider };
 }
 
 const everyAction = [
@@ -340,6 +345,10 @@ test('stream links go only to the owner of a verified phone and never reach the 
   assert.match(response.headers.get('cache-control'), /no-store/);
   assert.deepEqual(await response.json(), { url: SECRET_URL, expiresAt: '2026-12-02T21:00:00Z' });
   assert.equal(JSON.parse(stack.providerCalls.at(-1).body).ttlSeconds, 600);
+  const mirrorCommand = stack.execCommands.find((command) => command.includes('nohup scrcpy'));
+  assert.ok(mirrorCommand, 'the Android mirror command is started');
+  assert.match(mirrorCommand, /--prefer-text/, 'ordinary typing uses text injection');
+  assert.match(mirrorCommand, /--no-key-repeat/, 'held host keys do not repeat');
   assert.equal(JSON.stringify(stack.registry.nodes).includes('STREAM-LINK-SECRET'), false);
   assert.equal(stack.logs.join('\n').includes('STREAM-LINK-SECRET'), false);
   const revoke = await stack.call('/devices/' + MACHINE_A + '/stream', { method: 'DELETE' });

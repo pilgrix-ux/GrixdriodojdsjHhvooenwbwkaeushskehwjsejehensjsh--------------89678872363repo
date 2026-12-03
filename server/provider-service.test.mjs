@@ -143,3 +143,21 @@ test('InstaBox free-plan limits are enforced in provider configuration', () => {
   assert.doesNotThrow(() => parse({ maxConcurrent: 5, maxSessionSeconds: 28800 }, { INSTABOX_ALLOW_PAID_PLAN: 'true' }));
   assert.throws(() => parse({ health: 'unknown' }), /healthy/);
 });
+
+test('provider service accepts a server-only Supabase secret key without a legacy service-role JWT', () => {
+  const registry = {
+    async listProviders() { return []; },
+    async upsertProviderNode() {},
+    async recordUsage() {},
+  };
+  assert.doesNotThrow(() => createProviderService({
+    env: {
+      ...env,
+      SUPABASE_API_KEY: 'sb_secret_test_server_key',
+      SUPABASE_SERVICE_ROLE_JWT: '',
+    },
+    registry,
+    adapters: [],
+    logger: { error() {} },
+  }));
+});

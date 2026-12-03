@@ -126,23 +126,28 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
 
     if (info?.appCompatibility) {
       const heading = el('strong', '', 'Native app compatibility');
-      const explanation = el('p', '', 'This is a Redroid-based Android container, not a Play Protect-certified OEM handset. WhatsApp may still warn that modified/custom ROMs are unsupported. GRIXDroid will not spoof certification or bypass app security checks.');
+      const explanation = el('p', '', 'This is a Redroid-based Android container, not a manufacturer stock ROM or Play Protect-certified handset. WhatsApp officially says rooted phones and custom ROMs are unsupported, so native WhatsApp cannot be guaranteed here. GRIXDroid will not spoof certification or bypass app security checks.');
       const constraints = el('p', '', info.compatibilityNote + ' Play Protect certification: ' + info.playProtectCertification + '.');
       const links = el('div', 'grix-instabox-compatibility-links');
       const apps = [
-        ['WhatsApp', info.appCompatibility.whatsapp],
-        ['TikTok', info.appCompatibility.tiktok],
-        ['YouTube', info.appCompatibility.youtube],
-      ] as const;
+        { id: 'whatsapp', name: 'WhatsApp', ...info.appCompatibility.whatsapp },
+        { id: 'tiktok', name: 'TikTok', ...info.appCompatibility.tiktok },
+        { id: 'youtube', name: 'YouTube', ...info.appCompatibility.youtube },
+        { id: 'instagram', name: 'Instagram', native: 'web-only', note: 'Use the official Instagram website inside Chrome. Some native-only features may be unavailable.', webUrl: 'https://www.instagram.com/', webLabel: 'Instagram' },
+        { id: 'facebook', name: 'Facebook', native: 'web-only', note: 'Use the official Facebook website inside Chrome. Some native-only features may be unavailable.', webUrl: 'https://m.facebook.com/', webLabel: 'Facebook' },
+        { id: 'gmail', name: 'Gmail', native: 'web-only', note: 'Use Gmail in Chrome. Google Play services are not installed in this Android image.', webUrl: 'https://mail.google.com/', webLabel: 'Gmail' },
+        { id: 'x', name: 'X', native: 'web-only', note: 'Use the official X website inside Chrome.', webUrl: 'https://x.com/', webLabel: 'X' },
+      ];
       const statusLabels: Record<string, string> = {
-        'not-guaranteed': 'Native app: not guaranteed',
-        'architecture-dependent': 'Native app: depends on x86_64 support',
+        'unsupported-environment': 'Native app: unsupported environment',
+        'arm64-only-risk': 'Native app: ARM64 compatibility required',
         limited: 'Native app: some features may be limited',
+        'web-only': 'Use the official web version',
       };
-      for (const [name, app] of apps) {
+      for (const app of apps) {
         const item = el('div', 'grix-instabox-compatibility-item');
         const copy = el('div');
-        copy.append(el('strong', '', name + ' · ' + (statusLabels[app.native] || 'Native app: compatibility not verified')));
+        copy.append(el('strong', '', app.name + ' · ' + (statusLabels[app.native] || 'Native app: compatibility not verified')));
         copy.append(el('p', '', app.note));
         const link = el('a', '', 'Open ' + app.webLabel);
         link.href = app.webUrl;
@@ -153,7 +158,7 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
         launch.type = 'button';
         launch.disabled = !readyDevice || busyId === readyDevice.id;
         launch.title = readyDevice ? 'Open ' + app.webLabel + ' inside Chrome on Android' : 'Open a verified Android phone first';
-        launch.addEventListener('click', () => { void launchInPhone(app === info.appCompatibility.whatsapp ? 'whatsapp' : app === info.appCompatibility.tiktok ? 'tiktok' : 'youtube', app.webLabel); });
+        launch.addEventListener('click', () => { void launchInPhone(app.id, app.webLabel); });
         copy.append(launch);
         item.append(copy);
         links.append(item);

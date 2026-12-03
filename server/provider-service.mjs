@@ -126,6 +126,24 @@ export function createProviderService({ env = process.env, logger = console, ada
       send(response, 200, { plan: assessInstaBoxPlan(usage), facts: INSTABOX_ANDROID_FACTS });
       return true;
     }
+    if (request.method === 'GET' && path === '/v1/instabox/templates') {
+      const result = await instabox.listTemplates();
+      const templates = Array.isArray(result?.templates) ? result.templates : (Array.isArray(result) ? result : []);
+      send(response, 200, { templates: templates.filter((item) => item && typeof item.id === 'string').map((item) => ({
+        id: item.id,
+        ...(typeof item.name === 'string' ? { name: item.name } : {}),
+        ...(typeof item.description === 'string' ? { description: item.description } : {}),
+        ...(typeof item.type === 'string' ? { type: item.type } : {}),
+        ...(typeof item.arch === 'string' ? { arch: item.arch } : {}),
+        ...(typeof item.architecture === 'string' ? { architecture: item.architecture } : {}),
+        ...(typeof item.androidVersion === 'string' ? { androidVersion: item.androidVersion } : {}),
+        ...(typeof item.default === 'boolean' ? { default: item.default } : {}),
+        ...(typeof item.creatable === 'boolean' ? { creatable: item.creatable } : {}),
+        ...(typeof item.restricted === 'boolean' ? { restricted: item.restricted } : {}),
+        ...(typeof item.hidden === 'boolean' ? { hidden: item.hidden } : {}),
+      })) });
+      return true;
+    }
     if (request.method === 'GET' && path === '/v1/instabox/machines') {
       const result = await instabox.listMachines({ limit: intIn(url.searchParams.get('limit'), 1, 200, 50), cursor: url.searchParams.get('cursor') || undefined });
       send(response, 200, { machines: (result?.machines || []).map(summarizeMachine), nextCursor: result?.nextCursor || null });

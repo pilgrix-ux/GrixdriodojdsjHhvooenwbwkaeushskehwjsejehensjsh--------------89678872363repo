@@ -214,7 +214,7 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
       countdown.textContent = 'Screen link expires in ' + formatCountdown(left);
     };
     tick();
-    streamTimer = window.setInterval(tick, 1000);
+    streamTimer = window.setInterval(tick, 15_000);
   }
 
   async function runAction(device: InstaBoxDevice, action: string): Promise<void> {

@@ -115,11 +115,11 @@ export function createCustomerRoutes({ pool, instabox, readJson, send, intIn, al
   async function ensureAndroidScreenWindow(machineId) {
     const command = [
       'set -eu',
-      'if ! command -v scrcpy >/dev/null 2>&1; then',
+      'if ! command -v scrcpy >/dev/null 2>&1 || ! command -v xdotool >/dev/null 2>&1; then',
       '  if [ "$(id -u)" -eq 0 ]; then',
-      '    apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq scrcpy',
+      '    apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq scrcpy xdotool',
       '  elif command -v sudo >/dev/null 2>&1; then',
-      '    sudo -n apt-get update -qq && sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq scrcpy',
+      '    sudo -n apt-get update -qq && sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq scrcpy xdotool',
       '  else',
       '    echo "SCRCPY_INSTALL_PERMISSION_DENIED" >&2; exit 70',
       '  fi',
@@ -128,41 +128,54 @@ export function createCustomerRoutes({ pool, instabox, readJson, send, intIn, al
       'if [ -z "$serial" ]; then serial="$(adb devices | awk \'NR>1 && $2=="device" {print $1; exit}\')"; fi',
       'if [ -z "$serial" ]; then adb connect 127.0.0.1:5555 >/dev/null 2>&1 || true; sleep 1; serial="$(adb devices | awk \'NR>1 && $2=="device" {print $1; exit}\')"; fi',
       '[ -n "$serial" ] || { echo "ANDROID_ADB_DEVICE_NOT_FOUND" >&2; exit 71; }',
-      // Aurora Store is the Play-compatible store for this no-GMS x86_64 image.
-      // Install from F-Droid's official repository only once; keep the viewer working if the download is unavailable.
+      // Aurora Store is an x86_64-compatible Play catalogue that works without Google Play Services.
+      // The APK is the current F-Droid-signed release (version 4.8.4, build 76).
       'if ! adb -s "$serial" shell pm path com.aurora.store 2>/dev/null | grep -q "package:"; then',
       '  rm -f /tmp/grix-aurora-store.apk',
       '  for base in https://f-droid.org/repo https://cloudflare.f-droid.org/repo; do',
       '    curl -fsSL --connect-timeout 8 --max-time 60 "$base/com.aurora.store_76.apk" -o /tmp/grix-aurora-store.apk && [ "$(wc -c < /tmp/grix-aurora-store.apk)" -gt 5000000 ] && break || rm -f /tmp/grix-aurora-store.apk',
       '  done',
-      '  if [ -s /tmp/grix-aurora-store.apk ]; then adb -s "$serial" install -r /tmp/grix-aurora-store.apk >/tmp/grix-aurora-install.log 2>&1 || true; fi',
+      '  if [ -s /tmp/grix-aurora-store.apk ]; then',
+      '    adb -s "$serial" install -r /tmp/grix-aurora-store.apk > /tmp/grix-aurora-install.log 2>&1 || true',
+      '  fi',
       'fi',
-      // If Chrome is absent, open its Play listing through Aurora. Otherwise show Android Home.
-      'if adb -s "$serial" shell pm path com.android.chrome 2>/dev/null | grep -q "package:"; then',
+      'aurora_installed=0; adb -s "$serial" shell pm path com.aurora.store 2>/dev/null | grep -q "package:" && aurora_installed=1 || true',
+      'chrome_installed=0; adb -s "$serial" shell pm path com.android.chrome 2>/dev/null | grep -q "package:" && chrome_installed=1 || true',
+      // Prefer the real Android home screen. If Chrome is absent, show its Play listing
+      // in Aurora and fall back to Aurora's launcher activity if market:// is not handled.
+      'if [ "$chrome_installed" -eq 1 ]; then',
       '  adb -s "$serial" shell am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1 || true',
-      'elif adb -s "$serial" shell pm path com.aurora.store 2>/dev/null | grep -q "package:"; then',
-      '  adb -s "$serial" shell am start -a android.intent.action.VIEW -d "market://details?id=com.android.chrome" >/dev/null 2>&1 || adb -s "$serial" shell am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1 || true',
+      'elif [ "$aurora_installed" -eq 1 ]; then',
+      '  adb -s "$serial" shell am start -a android.intent.action.VIEW -d "market://details?id=com.android.chrome" >/dev/null 2>&1 || adb -s "$serial" shell monkey -p com.aurora.store -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true',
       'else',
+      '  echo "AURORA_INSTALL_FAILED" >&2',
+      '  cat /tmp/grix-aurora-install.log >&2 2>/dev/null || true',
       '  adb -s "$serial" shell am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1 || true',
       'fi',
-      'export DISPLAY=:1',
+      // Use the X11 display that InstaBox actually started for its Computer/desktop stream.
+      'display=""',
+      'for socket in /tmp/.X11-unix/X*; do [ -S "$socket" ] && display="${socket##*/X}" && break; done',
+      '[ -n "$display" ] || { echo "INSTABOX_DESKTOP_DISPLAY_NOT_FOUND" >&2; exit 73; }',
+      'export DISPLAY=":""$display"',
       'mkdir -p "$HOME/.grixdroid"',
       'pkill -x scrcpy >/dev/null 2>&1 || true',
       'nohup scrcpy --serial "$serial" --no-audio --stay-awake --max-size=960 --video-bit-rate=3M --fullscreen --always-on-top --window-title="GRIXDroid Android" > "$HOME/.grixdroid/scrcpy.log" 2>&1 </dev/null &',
-      'for i in $(seq 1 10); do if xdotool search --onlyvisible --name "GRIXDroid Android" >/dev/null 2>&1; then exit 0; fi; sleep 1; done',
+      'for i in $(seq 1 12); do if xdotool search --onlyvisible --name "GRIXDroid Android" >/dev/null 2>&1; then exit 0; fi; sleep 1; done',
       'cat "$HOME/.grixdroid/scrcpy.log" >&2 || true',
       'echo "ANDROID_SCREEN_WINDOW_NOT_VISIBLE" >&2; exit 72',
     ].join('\n');
 
-    const result = await instabox.exec(machineId, command, { timeoutSeconds: 35 });
+    const result = await instabox.exec(machineId, command, { timeoutSeconds: 60 });
     if (result?.timedOut || result?.exitCode !== 0) {
       const detail = String(result?.stderr || result?.stdout || '').trim().slice(-900);
       throw Object.assign(new Error(
         detail.includes('SCRCPY_INSTALL_PERMISSION_DENIED')
-          ? 'The Android mirror needs scrcpy, but this machine could not install it.'
+          ? 'The Android mirror needs scrcpy and xdotool, but this machine could not install them.'
           : detail.includes('ANDROID_ADB_DEVICE_NOT_FOUND')
             ? 'The Android display is not visible to ADB yet. Sync status and retry.'
-            : 'The Android mirror could not open on the desktop.' + (detail ? ' ' + detail : ''),
+            : detail.includes('INSTABOX_DESKTOP_DISPLAY_NOT_FOUND')
+              ? 'InstaBox has not exposed its desktop display yet. Try opening the phone again shortly.'
+              : 'The Android mirror could not open on the desktop.' + (detail ? ' ' + detail : ''),
       ), { status: 502, code: 'ANDROID_SCREEN_MIRROR_FAILED' });
     }
     return true;

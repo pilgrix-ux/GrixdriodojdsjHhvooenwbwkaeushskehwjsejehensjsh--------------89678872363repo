@@ -202,6 +202,8 @@ test('provider service provisions Nredroid only when the enrolled host reports h
     id: 'nredroid', kind: 'nredroid-container-host', interactiveAndroid: true, persistentStorage: true,
     maxSessionSeconds: 18000, androidVersions: ['14', '15', '16', '17'],
     async health() { return { ok: online, host: { cpuCount: 8 } }; },
+    async listDevices() { return { devices: [] }; },
+    async getMachine(id) { return { id, state: 'running' }; },
     async create() { return { externalId: 'nr_12345678-1234-4234-8234-123456789abc', state: 'starting' }; },
     async verify() { return { ready: true, failed: [], checks: {}, handshake: { bootCompleted: true, adbHealthy: true, storageMounted: true, streamingHealthy: true, androidVersion: '14' } }; },
     async start() {}, async pause() {}, async resume() {}, async stop() {},
@@ -228,9 +230,20 @@ test('provider service provisions Nredroid only when the enrolled host reports h
   assert.equal(body.state, 'provisioning');
   assert.equal(nodes[0].node_state, 'provisioning');
 
+  const health = await fetch(base + '/v1/nredroid/health', { headers: auth });
+  assert.equal(health.status, 200);
+  assert.equal((await health.json()).ok, true);
+  const list = await fetch(base + '/v1/nredroid/devices', { headers: auth });
+  assert.equal(list.status, 200);
+  assert.deepEqual(await list.json(), { devices: [] });
+
   const ready = await call('/v1/readiness', { providerId: 'nredroid', externalId: body.externalId, handshake: {
     bootCompleted: true, adbHealthy: true, storageMounted: true, streamingHealthy: true, androidVersion: '14',
   } });
-  assert.equal(ready.status, 200);
-  assert.equal(nodes[0].node_state, 'ready');
+  assert.equal(ready.status, 503);
+  assert.equal((await ready.json()).code, 'NREDROID_STREAM_ADAPTER_NOT_READY');
+  assert.equal(nodes[0].node_state, 'provisioning');
+  const stream = await fetch(base + '/v1/nredroid/devices/' + body.externalId + '/stream', { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: '{}' });
+  assert.equal(stream.status, 503);
+  assert.equal((await stream.json()).code, 'NREDROID_STREAM_GATEWAY_NOT_READY');
 });

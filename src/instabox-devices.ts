@@ -9,7 +9,15 @@ type Options = {
   notify?: (message: string, kind: 'info' | 'success' | 'error') => void;
 };
 
-export type InstaBoxSection = { reload: () => Promise<void>; clear: () => void };
+export type InstaBoxManagerTarget = { canCreate: boolean; device: InstaBoxDevice | null };
+
+export type InstaBoxSection = {
+  reload: () => Promise<void>;
+  clear: () => void;
+  getManagerTarget: () => Promise<InstaBoxManagerTarget>;
+  createFromManager: (requestId: string) => Promise<InstaBoxDevice>;
+  openFromManager: () => Promise<void>;
+};
 
 const ACTION_LABELS: Record<string, string> = {
   verify: 'Verify now', start: 'Start', resume: 'Resume', pause: 'Pause', stop: 'Stop', reconcile: 'Sync status', open: 'Open phone',
@@ -326,6 +334,49 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
 
   renderFacts();
 
+  async function getManagerTarget(): Promise<InstaBoxManagerTarget> {
+    const [usage, listed] = await Promise.all([client.usage(), client.listDevices()]);
+    plan = usage.plan;
+    platformFacts = usage.facts;
+    devices = listed.devices;
+    loaded = true;
+    root.hidden = false;
+    renderFacts();
+    renderDevices();
+    const device = devices[0] || null;
+    return { canCreate: Boolean(plan?.canCreate) && !device, device };
+  }
+
+  async function createFromManager(requestId: string): Promise<InstaBoxDevice> {
+    const target = await getManagerTarget();
+    if (target.device) throw new InstaBoxApiError(409, 'device_exists', 'Your InstaBox Android 14 phone already exists. Open the existing phone instead.');
+    if (!target.canCreate) throw new InstaBoxApiError(409, 'no_free_slot', creationNote(plan));
+    const created = await client.createDevice(requestId);
+    await refreshDevices();
+    void autoVerify(created.device.id, false);
+    return created.device;
+  }
+
+  async function openFromManager(): Promise<void> {
+    const target = await getManagerTarget();
+    const device = target.device;
+    if (!device) throw new InstaBoxApiError(404, 'device_not_found', 'There is no existing InstaBox Android 14 phone on this account.');
+    if (device.verified) {
+      await openPhone(device);
+      return;
+    }
+    const action = ['resume', 'start', 'verify'].find((candidate) => device.actions.includes(candidate));
+    if (action === 'verify') {
+      await autoVerify(device.id, true);
+      return;
+    }
+    if (action === 'resume' || action === 'start') {
+      await runAction(device, action);
+      return;
+    }
+    throw new InstaBoxApiError(409, 'device_not_ready', 'Your InstaBox Android 14 phone is not ready yet. Refresh its status below.');
+  }
+
   return {
     reload,
     clear(): void {
@@ -338,5 +389,8 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
       root.hidden = true;
       renderFacts();
     },
+    getManagerTarget,
+    createFromManager,
+    openFromManager,
   };
 }

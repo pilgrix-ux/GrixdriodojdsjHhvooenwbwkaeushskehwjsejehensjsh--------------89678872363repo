@@ -380,16 +380,16 @@
 .grix-instabox-primary-device .grix-instabox-frame,
 .grix-instabox-screen-placeholder {
   box-sizing: border-box;
-  width: min(100%, 500px);
-  height: auto;
-  min-height: 0;
-  max-height: min(82dvh, 900px);
+  display: block;
+  width: min(100%, 49.5svh, 562.5px) !important;
+  height: min(88svh, 1000px) !important;
+  min-height: min(70svh, 620px) !important;
+  max-height: none !important;
   aspect-ratio: 9 / 16;
   margin-inline: auto;
   border-radius: 10px;
 }
 .grix-instabox-primary-device .grix-instabox-frame {
-  display: block;
   border: 0;
   background: #080b11;
 }
@@ -414,6 +414,11 @@
   .grix-appetize-stage { gap: .75rem; padding: .7rem; border-radius: 12px; }
   .grix-appetize-stage-title strong { font-size: .84rem; }
   .grix-instabox-primary-device .grix-instabox-frame,
-  .grix-instabox-screen-placeholder { width: min(100%, 500px); max-height: min(82dvh, 900px); }
+  .grix-instabox-screen-placeholder {
+    width: min(100%, 49.5svh, 562.5px) !important;
+    height: min(88svh, 1000px) !important;
+    min-height: min(70svh, 620px) !important;
+    max-height: none !important;
+  }
   .grix-instabox-screen-placeholder { padding: 1.25rem; }
 }

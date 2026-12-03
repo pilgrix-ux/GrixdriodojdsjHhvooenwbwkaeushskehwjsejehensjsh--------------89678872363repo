@@ -105,14 +105,14 @@ export const INSTABOX_ANDROID_FACTS = Object.freeze({
   desktop: Object.freeze({ width: 720, height: 1280 }),
   appCompatibility: Object.freeze({
     whatsapp: Object.freeze({
-      native: 'not-guaranteed',
-      note: 'WhatsApp has warned that modified/custom Android environments may be unsupported. This Redroid image is not an OEM-certified handset and does not include Google Play services.',
+      native: 'unsupported-environment',
+      note: 'WhatsApp states that rooted phones and custom ROMs are not supported. This Redroid Android container is not a manufacturer stock ROM or Play Protect-certified handset, so native WhatsApp support cannot be promised.',
       webUrl: 'https://web.whatsapp.com',
       webLabel: 'WhatsApp Web',
     }),
     tiktok: Object.freeze({
-      native: 'architecture-dependent',
-      note: 'The device is x86_64 only. Install only an official build that explicitly includes x86_64 support; ARM-only builds will not run without an ARM translation layer.',
+      native: 'arm64-only-risk',
+      note: 'This device is x86_64 only. TikTok is reported as ARM64-only in some Android emulator environments; install only an official build that explicitly supports x86_64. ARM-only builds will not run without an ARM translation layer.',
       webUrl: 'https://www.tiktok.com',
       webLabel: 'TikTok web',
     }),

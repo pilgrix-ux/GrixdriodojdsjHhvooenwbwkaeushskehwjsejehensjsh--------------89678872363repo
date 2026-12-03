@@ -1,7 +1,6 @@
 import './cloud-devices.css';
 import './workspace.css';
 import { mountInstaBoxSection, type InstaBoxManagerTarget } from './instabox-devices';
-import type { InstaBoxDevice } from './instabox-api';
 
 type AuthSession = {
   access_token: string;
@@ -840,12 +839,11 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     setSignedIn(payload.user?.email || authSession?.email);
     window.dispatchEvent(new CustomEvent('grixdroid:workspace-ready'));
     try {
-      await loadDeviceOptions();
       await reload();
       setNotice('');
     } catch (error) {
-      setNotice('You are signed in. The device list could not refresh: '
-        + (error instanceof Error ? error.message : 'Tap Refresh to try again.'), 'error');
+      setNotice('You are signed in, but your connected Android phone could not refresh: '
+        + (error instanceof Error ? error.message : 'Check the phone status below.'), 'error');
     }
     return true;
   }
@@ -920,132 +918,6 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     empty.className = 'grix-cloud-empty';
     empty.textContent = message;
     target.replaceChildren(empty);
-  }
-
-  function makeStatus(value: string): HTMLElement {
-    const pill = document.createElement('span');
-    pill.className = 'grix-cloud-state grix-cloud-state-' + value;
-    pill.textContent = value.replace(/_/g, ' ');
-    return pill;
-  }
-
-  function renderDevices(devices: CloudDevice[], providerDevice: InstaBoxDevice | null = instaboxTarget?.device || null): void {
-    if (!devices.length && !providerDevice) return addEmpty(deviceList, 'No Android devices have been provisioned for this account yet.');
-    const fragment = document.createDocumentFragment();
-    for (const device of devices) {
-      const card = document.createElement('article');
-      card.className = 'grix-cloud-device-card';
-      const top = document.createElement('div');
-      top.className = 'grix-cloud-card-top';
-      const name = document.createElement('strong');
-      name.textContent = device.name;
-      top.append(name, makeStatus(device.state));
-      const meta = document.createElement('p');
-      const modelLabel = DEVICE_MODEL_LABELS[device.device_model] || device.device_model || 'Device model not reported';
-      meta.textContent = (device.android_release ? 'Android ' + device.android_release : 'Android release not reported')
-        + ' · ' + modelLabel + ' · ' + device.profile + ' profile';
-      const storage = document.createElement('p');
-      const bytes = Number(device.storage_bytes) || 0;
-      storage.textContent = 'Persistent data volume · ' + (device.storage_state || 'pending') + ' · ' + (bytes > 0 ? (bytes / (1024 * 1024 * 1024)).toFixed(1) + ' GB reported' : 'size not reported');
-      const stream = document.createElement('p');
-      stream.textContent = 'WebRTC stream · ' + (device.stream_state || 'disabled');
-      card.append(top, meta, storage, stream);
-      if (WHEP_BASE_URL && device.state === 'running' && device.stream_state === 'ready') {
-        const watch = document.createElement('button');
-        watch.className = 'grix-cloud-secondary';
-        watch.type = 'button';
-        watch.textContent = 'Open Android screen';
-        watch.addEventListener('click', async () => {
-          watch.disabled = true;
-          try {
-            await openViewer(device);
-          } catch (error) {
-            setNotice(userFacingError(error, 'Unable to open the Android stream.'), 'error');
-          } finally {
-            watch.disabled = false;
-          }
-        });
-        card.append(watch);
-      }
-      fragment.append(card);
-    }
-    if (providerDevice) {
-      const card = document.createElement('article');
-      card.className = 'grix-cloud-device-card';
-      const top = document.createElement('div');
-      top.className = 'grix-cloud-card-top';
-      const name = document.createElement('strong');
-      name.textContent = providerDevice.name || 'GRIXDroid Android 14';
-      top.append(name, makeStatus(providerDevice.verified ? 'running' : providerDevice.state));
-      const detail = document.createElement('p');
-      detail.textContent = 'Generic Android 14 · x86_64 · InstaBox cloud session';
-      const limits = document.createElement('p');
-      limits.textContent = 'Free session · up to 2 hours · may pause after 30 minutes idle';
-      const open = document.createElement('button');
-      open.className = 'grix-cloud-secondary';
-      open.type = 'button';
-      open.textContent = providerDevice.verified ? 'Open Android phone' : 'Check Android phone';
-      open.addEventListener('click', async () => {
-        open.disabled = true;
-        try {
-          await instabox.openFromManager();
-          if (providerDevice.verified) setNotice('Your Android 14 phone is opening below.', 'success');
-        } catch (error) {
-          setNotice(userFacingError(error, 'Unable to open the InstaBox phone.'), 'error');
-        } finally {
-          open.disabled = false;
-        }
-      });
-      card.append(top, detail, limits, open);
-      fragment.append(card);
-    }
-    deviceList.replaceChildren(fragment);
-  }
-
-  function renderRequests(requests: DeviceRequest[]): void {
-    if (!requests.length) return addEmpty(requestList, 'No provisioning requests yet.');
-    const fragment = document.createDocumentFragment();
-    for (const item of requests) {
-      const card = document.createElement('article');
-      card.className = 'grix-cloud-request-card';
-      const top = document.createElement('div');
-      top.className = 'grix-cloud-card-top';
-      const name = document.createElement('strong');
-      name.textContent = item.name;
-      top.append(name, makeStatus(item.status));
-      const detail = document.createElement('p');
-      const versionLabel = ANDROID_VERSION_LABELS[item.android_version] || ('Android ' + item.android_version);
-      const modelLabel = DEVICE_MODEL_LABELS[item.device_model] || item.device_model.replace(/_/g, ' ');
-      detail.textContent = versionLabel + ' · ' + modelLabel + ' · ' + item.profile + ' profile · Requested ' + new Date(item.created_at).toLocaleString();
-      card.append(top, detail);
-      if (item.status === 'failed') {
-        const reason = document.createElement('p');
-        reason.className = 'grix-cloud-error-detail';
-        reason.textContent = 'We could not start this device. Please try again later.';
-        card.append(reason);
-      }
-      if (item.status === 'queued') {
-        const cancel = document.createElement('button');
-        cancel.className = 'grix-cloud-link';
-        cancel.type = 'button';
-        cancel.textContent = 'Cancel request';
-        cancel.addEventListener('click', async () => {
-          cancel.disabled = true;
-          try {
-            await restRequest<unknown>('/cloud_device_requests?id=eq.' + encodeURIComponent(item.id) + '&status=eq.queued', { method: 'DELETE' });
-            await reload();
-      window.dispatchEvent(new CustomEvent('grixdroid:workspace-ready'));
-            setNotice('Provisioning request cancelled.', 'success');
-          } catch (error) {
-            setNotice(userFacingError(error, 'Unable to cancel request.'), 'error');
-            cancel.disabled = false;
-          }
-        });
-        card.append(cancel);
-      }
-      fragment.append(card);
-    }
-    requestList.replaceChildren(fragment);
   }
 
   function renderDevicePicker(): void {

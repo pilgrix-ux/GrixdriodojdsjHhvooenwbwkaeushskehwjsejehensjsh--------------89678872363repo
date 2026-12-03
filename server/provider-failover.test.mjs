@@ -39,6 +39,36 @@ test('moves to Cuttlefish when Emuly quota is exhausted', () => {
   assert.equal(result.dataContinuity, 'reinstall-and-restore-supported-data-only');
 });
 
+test('selects Nredroid when it is enrolled, healthy and advertises browser streaming', () => {
+  const nredroid = provider({
+    id: 'nredroid-1', type: 'nredroid', runtimeFamily: 'redroid-container',
+    capacity: 6, activeSessions: 0, quotaRemainingMs: null,
+    capabilities: ['browser-stream', 'touch', 'keyboard', 'audio', 'clipboard'],
+  });
+  const result = selectAndroidProvider({
+    providers: [provider({ quotaRemainingMs: 0 }), nredroid],
+    currentProviderId: 'emuly-1',
+    requiredCapabilities: ['browser-stream', 'touch', 'keyboard'],
+    now,
+  });
+  assert.equal(result.provider.id, 'nredroid-1');
+  assert.equal(result.dataContinuity, 'reinstall-and-restore-supported-data-only');
+});
+
+test('does not select Nredroid for browser sessions until its worker advertises streaming', () => {
+  const nredroid = provider({
+    id: 'nredroid-1', type: 'nredroid', runtimeFamily: 'redroid-container',
+    capacity: 6, activeSessions: 0, quotaRemainingMs: null,
+    capabilities: ['touch', 'keyboard', 'adb'],
+  });
+  const result = selectAndroidProvider({
+    providers: [nredroid],
+    requiredCapabilities: ['browser-stream'],
+    now,
+  });
+  assert.equal(result.provider, null);
+});
+
 test('rejects stale or full Cuttlefish workers', () => {
   const stale = provider({ id: 'cf-stale', type: 'cuttlefish', lastHeartbeatAt: new Date(now - 120_000).toISOString(), capacity: 2, activeSessions: 0 });
   const full = provider({ id: 'cf-full', type: 'cuttlefish', capacity: 1, activeSessions: 1 });

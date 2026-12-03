@@ -1,6 +1,7 @@
 import './cloud-devices.css';
 import './workspace.css';
-import { mountInstaBoxSection, type InstaBoxDevice, type InstaBoxManagerTarget } from './instabox-devices';
+import { mountInstaBoxSection, type InstaBoxManagerTarget } from './instabox-devices';
+import type { InstaBoxDevice } from './instabox-api';
 
 type AuthSession = {
   access_token: string;

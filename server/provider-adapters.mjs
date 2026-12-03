@@ -206,6 +206,7 @@ export class InstaBoxAdapter {
   async getMachine(id) { return this.call('/v1/machines/' + InstaBoxAdapter.machineId(id)); }
   async get(id) { return this.getMachine(id); }
   async getUsage() { return this.call('/v1/usage'); }
+  async listTemplates() { return this.call('/v1/templates'); }
   async assessPlan() { return assessInstaBoxPlan(await this.getUsage()); }
 
   /** Read-only credential check: GET /v1/machines and GET /v1/usage only. */
@@ -271,7 +272,7 @@ export class InstaBoxAdapter {
     }
     const operation = await this.call('/v1/machines', {
       method: 'POST', idempotencyKey: 'grix-create-' + stable,
-      body: { template: INSTABOX_ANDROID_FACTS.template, name, metadata: labels },
+      body: { templateId: INSTABOX_ANDROID_FACTS.template, name, metadata: labels },
     });
     // POST /v1/machines returns an *operation*; the machine id is operation.machineId, not operation.id.
     return { externalId: operation?.machineId, operationId: operation?.id, state: operation?.state === 'succeeded' ? 'running' : 'starting', raw: operation };

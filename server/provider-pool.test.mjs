@@ -192,7 +192,7 @@ test('the expiry sweeper stops a paused machine without deleting persistent data
   const deadline = registry.nodes[0].session_expires_at;
   now = Date.parse(deadline);
   const expired = await pool.sweepExpired();
-  assert.deepEqual(expired, [{ providerId: 'instabox', externalId: 'machine-6', action: 'stop' }]);
+  assert.deepEqual(expired, [{ providerId: 'instabox', externalId: 'machine-6', action: 'stop', stopped: true }]);
   assert.deepEqual(calls, [['pause', 'machine-6'], ['stop', 'machine-6']]);
   assert.equal(registry.nodes[0].node_state, 'stopped');
   assert.equal(registry.nodes[0].session_expires_at, deadline);

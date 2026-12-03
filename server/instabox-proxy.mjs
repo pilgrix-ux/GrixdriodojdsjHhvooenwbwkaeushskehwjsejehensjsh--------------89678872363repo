@@ -33,18 +33,25 @@ const SECURITY_HEADERS = Object.freeze({
 
 /** Fixed allowlist: method + path pattern -> upstream path, timeout and body builder. Nothing else is forwarded. */
 const ROUTES = [
-  { method: 'GET', pattern: /^\/usage$/, upstream: () => '/usage', timeoutMs: 20_000 },
-  { method: 'GET', pattern: /^\/devices$/, upstream: () => '/devices', timeoutMs: 20_000 },
-  { method: 'POST', pattern: /^\/devices$/, upstream: () => '/devices', timeoutMs: 55_000,
+  { method: 'GET', pattern: /^\\/usage$/, upstream: () => '/usage', timeoutMs: 20_000 },
+  { method: 'GET', pattern: /^\\/devices$/, upstream: () => '/devices', timeoutMs: 20_000 },
+  { method: 'POST', pattern: /^\\/devices$/, upstream: () => '/devices', timeoutMs: 55_000,
     body: (input) => ({ ...(typeof input.requestId === 'string' ? { requestId: input.requestId } : {}) }) },
   ...['start', 'pause', 'resume', 'stop', 'reconcile'].map((action) => ({
-    method: 'POST', pattern: new RegExp('^/devices/(' + MACHINE + ')/' + action + '
+    method: 'POST',
+    pattern: new RegExp('^/devices/(' + MACHINE + ')/' + action + '$'),
+    upstream: (match) => '/devices/' + match[1] + '/' + action,
+    timeoutMs: 55_000,
+    body: () => ({}),
+  })),
+  { method: 'POST', pattern: new RegExp('^/devices/(' + MACHINE + ')/launch$'), upstream: (match) => '/devices/' + match[1] + '/launch', timeoutMs: 35_000,
+    body: (input) => ({ appId: typeof input.appId === 'string' ? input.appId.slice(0, 32) : '' }) },
   // The customer never controls the readiness timeout or failOpen: a slow boot must not stop their machine.
-  { method: 'POST', pattern: new RegExp('^/devices/(' + MACHINE + ')/verify$'), upstream: (m) => '/devices/' + m[1] + '/verify', timeoutMs: 58_000,
+  { method: 'POST', pattern: new RegExp('^/devices/(' + MACHINE + ')/verify$'), upstream: (match) => '/devices/' + match[1] + '/verify', timeoutMs: 58_000,
     body: () => ({ failOpen: true, timeoutMs: 45_000 }) },
-  { method: 'POST', pattern: new RegExp('^/devices/(' + MACHINE + ')/stream' + String.fromCharCode(36)), upstream: (m) => '/devices/' + m[1] + '/stream', timeoutMs: 55_000,
+  { method: 'POST', pattern: new RegExp('^/devices/(' + MACHINE + ')/stream$'), upstream: (match) => '/devices/' + match[1] + '/stream', timeoutMs: 55_000,
     body: (input) => ({ viewOnly: input.viewOnly === true, ttlSeconds: 600 }) },
-  { method: 'DELETE', pattern: new RegExp('^/devices/(' + MACHINE + ')/stream$'), upstream: (m) => '/devices/' + m[1] + '/stream', timeoutMs: 20_000 },
+  { method: 'DELETE', pattern: new RegExp('^/devices/(' + MACHINE + ')/stream$'), upstream: (match) => '/devices/' + match[1] + '/stream', timeoutMs: 20_000 },
 ];
 
 const STATUS_MAP = new Map([[200, 200], [202, 202], [400, 400], [403, 403], [404, 404], [409, 409], [413, 400], [429, 429]]);

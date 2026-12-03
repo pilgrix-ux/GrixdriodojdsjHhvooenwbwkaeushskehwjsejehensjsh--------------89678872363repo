@@ -1,6 +1,6 @@
 import './cloud-devices.css';
 import './workspace.css';
-import { mountInstaBoxSection } from './instabox-devices';
+import { mountInstaBoxSection, type InstaBoxDevice, type InstaBoxManagerTarget } from './instabox-devices';
 
 type AuthSession = {
   access_token: string;
@@ -72,6 +72,7 @@ const ANDROID_VERSION_LABELS: Record<string, string> = {
   '17': 'Android 17',
 };
 const DEVICE_MODEL_LABELS: Record<string, string> = {
+  generic_x86_64: 'Generic Android (InstaBox)',
   pixel_6: 'Google Pixel 6',
   pixel_6_pro: 'Google Pixel 6 Pro',
   pixel_7: 'Google Pixel 7',
@@ -292,6 +293,7 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
   let busy = false;
   let googleSignInInProgress = false;
   let availableTargets: DeviceTarget[] = [];
+  let instaboxTarget: InstaBoxManagerTarget | null = null;
 
   function setNotice(message: string, kind: 'info' | 'success' | 'error' = 'info'): void {
     notice.textContent = message;
@@ -926,8 +928,8 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     return pill;
   }
 
-  function renderDevices(devices: CloudDevice[]): void {
-    if (!devices.length) return addEmpty(deviceList, 'No Android devices have been provisioned for this account yet.');
+  function renderDevices(devices: CloudDevice[], providerDevice: InstaBoxDevice | null = instaboxTarget?.device || null): void {
+    if (!devices.length && !providerDevice) return addEmpty(deviceList, 'No Android devices have been provisioned for this account yet.');
     const fragment = document.createDocumentFragment();
     for (const device of devices) {
       const card = document.createElement('article');
@@ -964,6 +966,36 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
         });
         card.append(watch);
       }
+      fragment.append(card);
+    }
+    if (providerDevice) {
+      const card = document.createElement('article');
+      card.className = 'grix-cloud-device-card';
+      const top = document.createElement('div');
+      top.className = 'grix-cloud-card-top';
+      const name = document.createElement('strong');
+      name.textContent = providerDevice.name || 'GRIXDroid Android 14';
+      top.append(name, makeStatus(providerDevice.verified ? 'running' : providerDevice.state));
+      const detail = document.createElement('p');
+      detail.textContent = 'Generic Android 14 · x86_64 · InstaBox cloud session';
+      const limits = document.createElement('p');
+      limits.textContent = 'Free session · up to 2 hours · may pause after 30 minutes idle';
+      const open = document.createElement('button');
+      open.className = 'grix-cloud-secondary';
+      open.type = 'button';
+      open.textContent = providerDevice.verified ? 'Open Android phone' : 'Check Android phone';
+      open.addEventListener('click', async () => {
+        open.disabled = true;
+        try {
+          await instabox.openFromManager();
+          if (providerDevice.verified) setNotice('Your Android 14 phone is opening below.', 'success');
+        } catch (error) {
+          setNotice(userFacingError(error, 'Unable to open the InstaBox phone.'), 'error');
+        } finally {
+          open.disabled = false;
+        }
+      });
+      card.append(top, detail, limits, open);
       fragment.append(card);
     }
     deviceList.replaceChildren(fragment);
@@ -1033,9 +1065,10 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     const grid = document.createElement('div');
     grid.className = 'grix-device-picker-grid';
     const models = Object.keys(DEVICE_MODEL_LABELS).sort((a, b) => {
-      const group = (model: string) => model.startsWith('pixel_') ? 0
-        : model.startsWith('samsung_') ? 1
-        : model.startsWith('oppo_') ? 2 : 3;
+      const group = (model: string) => model === 'generic_x86_64' ? 0
+        : model.startsWith('pixel_') ? 1
+        : model.startsWith('samsung_') ? 2
+        : model.startsWith('oppo_') ? 3 : 4;
       return group(a) - group(b) || a.localeCompare(b);
     });
 
@@ -1046,7 +1079,8 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
         .sort((a, b) => ['12', '12L', '13', '14', '15', '16', '17'].indexOf(a) - ['12', '12L', '13', '14', '15', '16', '17'].indexOf(b));
       const available = versions.length > 0;
       const selected = modelSelect.value === model;
-      const family = model.startsWith('pixel_') ? 'pixel'
+      const family = model === 'generic_x86_64' ? 'generic'
+        : model.startsWith('pixel_') ? 'pixel'
         : model.startsWith('samsung_') ? 'samsung'
         : model.startsWith('oppo_') ? 'oppo' : 'xiaomi';
 
@@ -1079,7 +1113,8 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
       const name = document.createElement('strong');
       name.textContent = DEVICE_MODEL_LABELS[model] || model.replace(/_/g, ' ');
       const meta = document.createElement('small');
-      meta.textContent = family === 'pixel' ? 'Pixel · Android emulator'
+      meta.textContent = family === 'generic' ? 'InstaBox · generic virtual Android'
+        : family === 'pixel' ? 'Pixel · Android emulator'
         : family === 'samsung' ? 'Galaxy · physical device'
         : family === 'oppo' ? 'Find series · physical device'
         : 'Ultra series · physical device';
@@ -1090,7 +1125,11 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
         : 'No connected worker';
       const state = document.createElement('span');
       state.className = 'grix-device-choice-state' + (available ? ' ready' : ' unavailable');
-      state.textContent = available ? 'Available now' : 'Not connected';
+      state.textContent = available
+        ? (family === 'generic' && instaboxTarget?.device
+          ? (instaboxTarget.device.verified ? 'Connected · existing phone' : 'Existing · ' + instaboxTarget.device.state)
+          : 'Available now')
+        : (family === 'generic' ? 'InstaBox unavailable' : 'Not connected');
       details.append(name, meta, systems, state);
       card.append(deviceArt, details);
 
@@ -1115,6 +1154,12 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     const selectedVersion = versionSelect.value || '15';
     const versions = ['12', '12L', '13', '14', '15', '16', '17'];
     const models = Object.keys(DEVICE_MODEL_LABELS);
+    const currentTargetAvailable = availableTargets.some((target) =>
+      target.android_version === selectedVersion && target.device_model === selectedModel);
+    const fallbackTarget = currentTargetAvailable ? null
+      : (availableTargets.find((target) => target.device_model === 'generic_x86_64') || availableTargets[0]);
+    const nextModel = fallbackTarget?.device_model || selectedModel;
+    const nextVersion = fallbackTarget?.android_version || selectedVersion;
 
     modelSelect.replaceChildren();
     for (const model of models) {
@@ -1123,7 +1168,7 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
       option.textContent = DEVICE_MODEL_LABELS[model] || model.replace(/_/g, ' ');
       modelSelect.append(option);
     }
-    modelSelect.value = models.includes(selectedModel) ? selectedModel : 'pixel_7';
+    modelSelect.value = models.includes(nextModel) ? nextModel : 'pixel_7';
 
     versionSelect.replaceChildren();
     for (const version of versions) {
@@ -1136,23 +1181,36 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
       option.dataset.available = String(supported);
       versionSelect.append(option);
     }
-    versionSelect.value = versions.includes(selectedVersion) ? selectedVersion : '15';
+    versionSelect.value = versions.includes(nextVersion) ? nextVersion : '15';
     versionSelect.disabled = false;
     modelSelect.disabled = false;
 
     const isAvailable = availableTargets.some((target) =>
       target.android_version === versionSelect.value && target.device_model === modelSelect.value);
+    const isInstaBox = modelSelect.value === 'generic_x86_64';
+    const existingInstaBoxDevice = isInstaBox ? instaboxTarget?.device || null : null;
+    const nameInput = get<HTMLInputElement>('#grix-cloud-device-name');
+    const profileSelect = get<HTMLSelectElement>('#grix-cloud-profile');
+    nameInput.required = !isInstaBox;
+    if (nameInput.parentElement) nameInput.parentElement.hidden = isInstaBox;
+    if (profileSelect.parentElement) profileSelect.parentElement.hidden = isInstaBox;
+    requestSubmit.textContent = isInstaBox
+      ? (existingInstaBoxDevice ? 'Open existing Android 14 phone' : 'Create Android 14 phone')
+      : 'Request device';
     requestSubmit.disabled = busy || !isAvailable;
     targetStatus.classList.toggle('is-unavailable', !isAvailable);
     targetStatus.classList.toggle('is-available', isAvailable);
 
-    if (isAvailable) {
-      targetStatus.textContent = (DEVICE_MODEL_LABELS[modelSelect.value] || modelSelect.value)
-        + ' with Android ' + versionSelect.value + ' is ready to create.';
+    if (isInstaBox && isAvailable && existingInstaBoxDevice) {
+      targetStatus.textContent = existingInstaBoxDevice.verified
+        ? 'Your existing InstaBox Android 14 phone is connected and ready. Open it from this device manager.'
+        : 'Your InstaBox Android 14 phone already exists and is ' + existingInstaBoxDevice.state + '. Continue to check or resume that session.';
+    } else if (isInstaBox && isAvailable) {
+      targetStatus.textContent = 'InstaBox can create a generic Android 14 x86_64 cloud phone. Free-plan session limits apply.';
     } else if (!availableTargets.length) {
-      targetStatus.textContent = 'No Android worker is connected right now. You can still choose a device and Android version, but creation stays disabled until a matching worker is online.';
+      targetStatus.textContent = 'No Android worker or InstaBox Android 14 session is available on this account right now.';
     } else {
-      targetStatus.textContent = 'This device and Android version are not available on the connected workers. Choose a combination marked ready.';
+      targetStatus.textContent = 'This device and Android version are not available on connected providers. Choose a combination marked ready.';
     }
     renderDevicePicker();
   }
@@ -1160,31 +1218,46 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
   async function loadDeviceOptions(): Promise<void> {
     if (!authSession) return;
     const targetStatus = get<HTMLElement>('#grix-cloud-target-status');
-    targetStatus.textContent = 'Checking connected Android workers…';
+    targetStatus.textContent = 'Checking connected Android providers…';
+    let workerTargets: DeviceTarget[] = [];
+    let workerLookupFailed = false;
     try {
       const response = await restRequest<DeviceOptionsResponse>('/rpc/grixdroid_get_device_options', {
         method: 'POST',
         body: JSON.stringify({}),
       });
-      availableTargets = Array.isArray(response?.targets)
+      workerTargets = Array.isArray(response?.targets)
         ? response.targets.filter((target) =>
           typeof target.android_version === 'string' && typeof target.device_model === 'string')
         : [];
-      renderDeviceTargetOptions();
     } catch {
-      availableTargets = [];
-      renderDeviceTargetOptions();
-      targetStatus.textContent = 'Could not read worker capabilities. Refresh the workspace and try again.';
+      workerLookupFailed = true;
+    }
+    try {
+      instaboxTarget = await instabox.getManagerTarget();
+    } catch {
+      instaboxTarget = null;
+    }
+    availableTargets = [...workerTargets];
+    if ((instaboxTarget?.device || instaboxTarget?.canCreate)
+      && !availableTargets.some((target) => target.android_version === '14' && target.device_model === 'generic_x86_64')) {
+      availableTargets.push({ android_version: '14', device_model: 'generic_x86_64' });
+    }
+    renderDeviceTargetOptions();
+    if (workerLookupFailed && !availableTargets.length) {
+      targetStatus.textContent = 'Could not read worker or provider availability. Refresh the workspace and try again.';
     }
   }
 
   async function reload(): Promise<void> {
     if (!authSession) return;
-    const [devices, requests] = await Promise.all([
+    const [devices, requests, providerTarget] = await Promise.all([
       restRequest<CloudDevice[]>('/cloud_devices?select=id,name,profile,android_release,device_model,state,storage_state,storage_bytes,stream_state,created_at&order=created_at.desc'),
       restRequest<DeviceRequest[]>('/cloud_device_requests?select=id,name,profile,android_version,device_model,status,created_at&order=created_at.desc'),
+      instabox.getManagerTarget().catch((): InstaBoxManagerTarget => ({ canCreate: false, device: null })),
     ]);
-    renderDevices(devices);
+    instaboxTarget = providerTarget;
+    renderDevices(devices, providerTarget.device);
     renderRequests(requests);
     void instabox.reload();
   }
@@ -1210,8 +1283,36 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     const deviceModel = get<HTMLSelectElement>('#grix-cloud-device-model').value;
     const targetIsAvailable = availableTargets.some((target) =>
       target.android_version === androidVersion && target.device_model === deviceModel);
+    if (!targetIsAvailable) return setNotice('Choose an Android version and device model supported by an online provider.', 'error');
+    if (deviceModel === 'generic_x86_64') {
+      busy = true;
+      requestSubmit.disabled = true;
+      setNotice('Connecting to your InstaBox Android 14 session…');
+      try {
+        const target = await instabox.getManagerTarget();
+        instaboxTarget = target;
+        if (target.device) {
+          await instabox.openFromManager();
+          setNotice(target.device.verified
+            ? 'Your existing Android 14 phone is opening below.'
+            : 'Your existing Android 14 phone is being checked. Use the InstaBox status section below to follow it.', 'success');
+        } else if (target.canCreate) {
+          await instabox.createFromManager('manager-' + crypto.randomUUID());
+          await reload();
+          setNotice('Your generic Android 14 phone is being created. It will appear in Your devices when ready.', 'success');
+        } else {
+          throw new Error('No InstaBox Free-plan device slot is available for this account.');
+        }
+      } catch (error) {
+        setNotice(userFacingError(error, 'Unable to open or create the InstaBox Android 14 phone.'), 'error');
+      } finally {
+        busy = false;
+        await loadDeviceOptions();
+        renderDeviceTargetOptions();
+      }
+      return;
+    }
     if (name.length < 2 || name.length > 40) return setNotice('Device names must contain 2–40 characters.', 'error');
-    if (!targetIsAvailable) return setNotice('Choose an Android version and device model supported by an online worker.', 'error');
     busy = true;
     requestSubmit.disabled = true;
     setNotice('Submitting your provisioning request…');

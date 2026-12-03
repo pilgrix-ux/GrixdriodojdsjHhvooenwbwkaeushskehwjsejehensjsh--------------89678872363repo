@@ -190,7 +190,17 @@ export function createInstaBoxProxy({ env = process.env, fetchImpl = globalThis.
 
   return async function handler(req, res) {
     try {
-      if (!config.configured) throw new ProxyError(503, 'not_configured', 'InstaBox is not configured on this deployment.');
+      if (!config.configured) {
+        // Log only presence/validity flags. Never log the provider token, user id or URLs.
+        const missing = [];
+        if (!config.allowedUserId) missing.push('GRIXDROID_INSTABOX_ALLOWED_USER_ID');
+        if (!config.supabaseUrl) missing.push('SUPABASE_URL');
+        if (!config.publishableKey) missing.push('SUPABASE_PUBLISHABLE_KEY');
+        if (!config.providerOrigin) missing.push('GRIXDROID_PROVIDER_API_URL');
+        if (config.serviceToken.length < 32) missing.push('GRIXDROID_PROVIDER_SERVICE_TOKEN');
+        logger.error?.('[instabox-proxy] not_configured missing=' + (missing.join(',') || 'unknown'));
+        throw new ProxyError(503, 'not_configured', 'InstaBox is not configured on this deployment.');
+      }
       const url = new URL(req.url || '/', 'http://localhost');
       const prefix = '/api/instabox';
       if (!url.pathname.startsWith(prefix + '/') || /%|\/\/|\.\./.test(url.pathname)) throw new ProxyError(404, 'not_found', 'Not found.');

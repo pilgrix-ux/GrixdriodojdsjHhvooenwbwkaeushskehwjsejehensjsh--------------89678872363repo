@@ -285,9 +285,14 @@ export function createProviderService({ env = process.env, logger = console, ada
 
     try {
       if (request.method === 'GET' && url.pathname === '/v1/providers') {
-        const nodes = await registry.listProviders();
+        const [snapshots, nodes] = await Promise.all([pool.providerSnapshots(), registry.listProviders()]);
         return send(response, 200, {
-          configured: providers.map(({ id, enabled, health, maxConcurrent, maxSessionSeconds }) => ({ id, enabled, health, maxConcurrent, maxSessionSeconds })),
+          configured: snapshots.map(({ id, enabled, health, maxConcurrent, maxSessionSeconds, hostCapacity, hostKernel, hostGpu }) => ({
+            id, enabled, health, maxConcurrent, maxSessionSeconds,
+            ...(hostCapacity ? { hostCapacity } : {}),
+            ...(hostKernel ? { hostKernel } : {}),
+            ...(hostGpu !== undefined ? { hostGpu } : {}),
+          })),
           nodes,
         });
       }

@@ -10,6 +10,7 @@ const finite = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(
 export function providerCanServe(provider, request, now = Date.now()) {
   if (!provider.enabled || provider.health !== 'healthy') return { ok: false, reason: 'provider_unhealthy' };
   if (!provider.interactiveAndroid) return { ok: false, reason: 'not_interactive_android' };
+  if (request.requiresBrowserStreaming && provider.supportsBrowserStreaming === false) return { ok: false, reason: 'browser_streaming_unavailable' };
   if (request.storagePolicy === 'persistent' && !provider.persistentStorage) return { ok: false, reason: 'persistent_storage_unavailable' };
   if (request.sessionSeconds > finite(provider.maxSessionSeconds)) return { ok: false, reason: 'session_exceeds_provider_limit' };
   if (finite(provider.running) >= finite(provider.maxConcurrent)) return { ok: false, reason: 'provider_concurrency_limit' };
@@ -58,5 +59,6 @@ export function makeSessionRequest(input = {}) {
     deviceModel: input.deviceModel || 'generic_x86_64',
     ownerId: input.ownerId || null,
     requestId: input.requestId || null,
+    requiresBrowserStreaming: input.requiresBrowserStreaming !== false,
   };
 }

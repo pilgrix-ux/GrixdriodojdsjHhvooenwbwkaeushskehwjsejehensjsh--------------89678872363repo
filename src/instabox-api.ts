@@ -53,8 +53,6 @@ export type InstaBoxClientOptions = {
   baseUrl?: string;
 };
 
-const GENERIC_ERROR = 'InstaBox is unavailable right now. Try again in a moment.';
-
 export function createInstaBoxClient({ getToken, fetchImpl, baseUrl = '/api/instabox' }: InstaBoxClientOptions) {
   async function request<T>(path: string, method: string, body?: unknown, timeoutMs = 30_000): Promise<T> {
     const token = await getToken();
@@ -81,10 +79,14 @@ export function createInstaBoxClient({ getToken, fetchImpl, baseUrl = '/api/inst
       payload = null;
     }
     if (!response.ok || !payload) {
+      const code = typeof payload?.code === 'string' ? payload.code : 'invalid_response';
+      const message = typeof payload?.error === 'string'
+        ? payload.error
+        : 'InstaBox returned an unexpected response (HTTP ' + response.status + '). Try again.';
       throw new InstaBoxApiError(
         response.status,
-        typeof payload?.code === 'string' ? payload.code : 'error',
-        typeof payload?.error === 'string' ? payload.error : GENERIC_ERROR,
+        code,
+        message,
         typeof payload?.retryAfterSeconds === 'number' ? payload.retryAfterSeconds : undefined,
       );
     }

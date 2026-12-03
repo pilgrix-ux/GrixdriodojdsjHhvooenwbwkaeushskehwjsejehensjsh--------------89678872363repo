@@ -124,7 +124,7 @@ jobs:
             PLAY_STORE_COMPONENT="$(adb shell cmd package resolve-activity --brief --user 0 \
               -a android.intent.action.MAIN \
               -c android.intent.category.LAUNCHER \
-              com.android.vending | tr -d '\\r' | grep -E '^com\\.android\\.vending/' | tail -n 1)"
+              com.android.vending | tr -d '\r' | grep -F 'com.android.vending/' | tail -n 1)"
             if [ -z "$PLAY_STORE_COMPONENT" ]; then
               echo "Play Store is installed but has no resolvable launcher activity."
               adb shell dumpsys package com.android.vending | tail -n 100 || true

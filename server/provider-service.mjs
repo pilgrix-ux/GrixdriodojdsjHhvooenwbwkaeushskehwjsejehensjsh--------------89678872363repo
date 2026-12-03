@@ -248,7 +248,7 @@ export function createProviderService({ env = process.env, logger = console, ada
     if (request.method === 'POST' && action === 'verify') {
       const input = await readJson(request);
       send(response, 200, await pool.verify('nredroid', externalId, {
-        timeoutMs: intIn(input.timeoutMs, 1000, 300000, 60000), failOpen: input.failOpen === true,
+        timeoutMs: intIn(input.timeoutMs, 1000, 300000, 60000), failOpen: input.failOpen === true || nredroid.supportsBrowserStreaming !== true,
       }));
       return true;
     }

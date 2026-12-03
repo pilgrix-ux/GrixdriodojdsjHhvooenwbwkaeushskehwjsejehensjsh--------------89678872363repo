@@ -96,7 +96,7 @@ export function createInstaBoxClient({ getToken, fetchImpl, baseUrl = '/api/inst
       const code = typeof payload?.code === 'string' ? payload.code : 'invalid_response';
       const message = typeof payload?.error === 'string'
         ? payload.error
-        : 'InstaBox returned an unexpected response (HTTP ' + response.status + '). Try again.';
+        : 'InstaBox response was unavailable or invalid (HTTP ' + response.status + '). Try again.';
       throw new InstaBoxApiError(
         response.status,
         code,

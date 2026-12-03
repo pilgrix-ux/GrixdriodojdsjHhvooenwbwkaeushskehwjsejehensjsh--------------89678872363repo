@@ -22,12 +22,13 @@ test('the client only calls same-origin /api/instabox with a Bearer token and no
   await api.createDevice('web-1234567890');
   await api.lifecycle('m_' + 'a'.repeat(26), 'pause');
   await api.verify('m_' + 'a'.repeat(26));
+  await api.input('m_' + 'a'.repeat(26), { type: 'tap', x: 0.5, y: 0.25 });
   await api.stream('m_' + 'a'.repeat(26));
   await api.revokeStream('m_' + 'a'.repeat(26));
   assert.deepEqual(calls.map((c) => c.method + ' ' + c.url), [
     'GET /api/instabox/usage', 'GET /api/instabox/devices', 'POST /api/instabox/devices',
     'POST /api/instabox/devices/m_' + 'a'.repeat(26) + '/pause', 'POST /api/instabox/devices/m_' + 'a'.repeat(26) + '/verify',
-    'POST /api/instabox/devices/m_' + 'a'.repeat(26) + '/stream', 'DELETE /api/instabox/devices/m_' + 'a'.repeat(26) + '/stream',
+    'POST /api/instabox/devices/m_' + 'a'.repeat(26) + '/input', 'POST /api/instabox/devices/m_' + 'a'.repeat(26) + '/stream', 'DELETE /api/instabox/devices/m_' + 'a'.repeat(26) + '/stream',
   ]);
   for (const call of calls) {
     assert.equal(call.headers.Authorization, 'Bearer session-token');
@@ -37,7 +38,8 @@ test('the client only calls same-origin /api/instabox with a Bearer token and no
   }
   // The browser sends no provider id and no owner id.
   assert.deepEqual(JSON.parse(calls[2].body), { requestId: 'web-1234567890' });
-  assert.deepEqual(JSON.parse(calls[5].body), { viewOnly: false });
+  assert.deepEqual(JSON.parse(calls[5].body), { type: 'tap', x: 0.5, y: 0.25 });
+  assert.deepEqual(JSON.parse(calls[6].body), { viewOnly: false });
 });
 
 test('API errors keep the safe message, code and status', async () => {

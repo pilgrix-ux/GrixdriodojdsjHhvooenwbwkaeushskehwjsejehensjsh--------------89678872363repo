@@ -16,6 +16,16 @@ const CHECK_NAMES = ['machineRunning', 'bootCompleted', 'adbHealthy', 'storageMo
 const LIFECYCLE = new Set(['start', 'pause', 'resume', 'stop']);
 const LIVE_STATES = new Set(['ready', 'busy']);
 
+const WEB_APPS = Object.freeze({
+  whatsapp: { url: 'https://web.whatsapp.com/', label: 'WhatsApp Web' },
+  tiktok: { url: 'https://www.tiktok.com/', label: 'TikTok' },
+  youtube: { url: 'https://m.youtube.com/', label: 'YouTube' },
+  instagram: { url: 'https://www.instagram.com/', label: 'Instagram' },
+  facebook: { url: 'https://m.facebook.com/', label: 'Facebook' },
+  gmail: { url: 'https://mail.google.com/', label: 'Gmail' },
+  x: { url: 'https://x.com/', label: 'X' },
+});
+
 export function ownerFromRequest(request) {
   const value = request.headers[OWNER_HEADER];
   if (typeof value !== 'string' || !UUID_RE.test(value)) {
@@ -181,6 +191,31 @@ export function createCustomerRoutes({ pool, instabox, readJson, send, intIn, al
     return true;
   }
 
+  async function launchWebApp(machineId, appId) {
+    const app = WEB_APPS[appId];
+    if (!app) throw Object.assign(new Error('Choose an app from the supported web-app list.'), { status: 400, code: 'WEB_APP_NOT_ALLOWED' });
+    const command = [
+      'set -eu',
+      'serial="$(adb devices | awk \'NR>1 && $2=="device" && $1=="emulator-5554" {print $1; exit}\')"',
+      'if [ -z "$serial" ]; then serial="$(adb devices | awk \'NR>1 && $2=="device" {print $1; exit}\')"; fi',
+      '[ -n "$serial" ] || { echo "ANDROID_ADB_DEVICE_NOT_FOUND" >&2; exit 71; }',
+      'adb -s "$serial" shell pm path com.android.chrome 2>/dev/null | grep -q "package:" || { echo "CHROME_NOT_INSTALLED" >&2; exit 72; }',
+      'adb -s "$serial" shell am start -a android.intent.action.VIEW -d "' + app.url + '" -p com.android.chrome',
+    ].join(' && ');
+    const result = await instabox.exec(machineId, command, { timeoutSeconds: 25 });
+    if (result?.timedOut || result?.exitCode !== 0) {
+      const detail = String(result?.stderr || result?.stdout || '').trim();
+      if (detail.includes('CHROME_NOT_INSTALLED')) {
+        throw Object.assign(new Error('Install Chrome from Aurora Store first, then open this web app again.'), { status: 409, code: 'CHROME_NOT_INSTALLED' });
+      }
+      if (detail.includes('ANDROID_ADB_DEVICE_NOT_FOUND')) {
+        throw Object.assign(new Error('The Android device is not connected to ADB yet. Sync status and retry.'), { status: 409, code: 'ANDROID_ADB_NOT_READY' });
+      }
+      throw Object.assign(new Error('Could not open ' + app.label + ' in Chrome.'), { status: 502, code: 'WEB_APP_LAUNCH_FAILED' });
+    }
+    return { appId, label: app.label, mode: 'web', opened: true };
+  }
+
   return async function handleCustomer(request, url, response) {
     const path = url.pathname;
     if (!path.startsWith('/v1/customer/instabox/')) return false;
@@ -223,6 +258,16 @@ export function createCustomerRoutes({ pool, instabox, readJson, send, intIn, al
     if (!match) return false;
     const [, machineId, action] = match;
     const node = await ownedNode(ownerId, machineId);
+
+    if (request.method === 'POST' && action === 'launch') {
+      if (!LIVE_STATES.has(node.node_state)) {
+        throw Object.assign(new Error('The phone must be running and verified before opening an app.'), { status: 409, code: 'DEVICE_NOT_READY' });
+      }
+      const input = await readJson(request);
+      const launched = await launchWebApp(machineId, String(input.appId || ''));
+      send(response, 200, launched);
+      return true;
+    }
 
     if (request.method === 'POST' && LIFECYCLE.has(action)) {
       await pool.lifecycle('instabox', machineId, action);

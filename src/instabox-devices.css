@@ -36,3 +36,18 @@
   .grix-instabox { padding: .85rem; }
   .grix-instabox-frame { min-height: 460px; height: 70vh; }
 }
+
+.grix-instabox-compatibility { display: grid; gap: .45rem; padding: .8rem .9rem; border: 1px solid #eadfbe; border-radius: 11px; background: #fffcf4; color: #68572f; font-size: .76rem; }
+.grix-instabox-compatibility > strong { color: #3f3520; font-size: .82rem; }
+.grix-instabox-compatibility p { margin: 0; line-height: 1.5; }
+.grix-instabox-compatibility-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .5rem; }
+.grix-instabox-compatibility-item { padding: .65rem; border: 1px solid #eadfbe; border-radius: 9px; background: #fff; }
+.grix-instabox-compatibility-item strong { display: block; color: #3f3520; font-size: .75rem; }
+.grix-instabox-compatibility-item p { margin: .25rem 0; color: #786b4d; }
+.grix-instabox-compatibility-item a { display: inline-block; margin-top: .25rem; color: #3b62b5; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.grix-instabox-compatibility-footnote { color: #786b4d; }
+.grix-instabox-persistence-note { margin: 0; color: #237252; font-size: .76rem; font-weight: 600; }
+.grix-workspace-shell[data-theme="dark"] .grix-instabox-compatibility { border-color: #5c4e2a; background: #2b271b; color: #e0d2a6; }
+.grix-workspace-shell[data-theme="dark"] .grix-instabox-compatibility > strong, .grix-workspace-shell[data-theme="dark"] .grix-instabox-compatibility-item strong { color: #f2e6bf; }
+.grix-workspace-shell[data-theme="dark"] .grix-instabox-compatibility-item { border-color: #5c4e2a; background: #201e18; }
+.grix-workspace-shell[data-theme="dark"] .grix-instabox-compatibility-item p, .grix-workspace-shell[data-theme="dark"] .grix-instabox-compatibility-footnote { color: #c7ba91; }

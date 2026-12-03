@@ -26,7 +26,9 @@
 .grix-instabox-viewer { display: grid; gap: .5rem; padding: .8rem; border: 1px solid #e3e8ef; border-radius: 12px; background: #f4f6fa; }
 .grix-instabox-viewer-bar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; color: #172033; font-size: .8rem; }
 .grix-instabox-countdown { flex: 1 1 auto; color: #718096; font-size: .74rem; }
-.grix-instabox-frame { width: 100%; height: min(78vh, 900px); min-height: 520px; border: 0; border-radius: 10px; background: #0d1117; }
+.grix-instabox-screen-wrap { position: relative; width: min(100%, 506px); aspect-ratio: 9 / 16; margin-inline: auto; overflow: hidden; border-radius: 10px; background: #0d1117; }
+.grix-instabox-frame { display: block; width: 100%; height: 100%; min-height: 0; border: 0; border-radius: 10px; background: #0d1117; }
+.grix-instabox-touch-layer { position: absolute; inset: 0; z-index: 2; background: transparent; touch-action: none; user-select: none; -webkit-user-select: none; }
 .grix-workspace-shell[data-theme="dark"] .grix-instabox { border-color: #2a3142; background: #161a24; color: #aeb7c8; }
 .grix-workspace-shell[data-theme="dark"] .grix-instabox-heading h3, .grix-workspace-shell[data-theme="dark"] .grix-instabox-limits,
 .grix-workspace-shell[data-theme="dark"] .grix-instabox-card-top, .grix-workspace-shell[data-theme="dark"] .grix-instabox-viewer-bar { color: #e6e9f2; }
@@ -34,7 +36,7 @@
 .grix-workspace-shell[data-theme="dark"] .grix-instabox-viewer, .grix-workspace-shell[data-theme="dark"] .grix-instabox-status { border-color: #2a3142; background: #1c2130; color: #aeb7c8; }
 @media (max-width: 640px) {
   .grix-instabox { padding: .85rem; }
-  .grix-instabox-frame { min-height: 460px; height: 70vh; }
+  .grix-instabox-screen-wrap { width: 100%; max-height: 78vh; }
 }
 
 .grix-instabox-compatibility { display: grid; gap: .45rem; padding: .8rem .9rem; border: 1px solid #eadfbe; border-radius: 11px; background: #fffcf4; color: #68572f; font-size: .76rem; }

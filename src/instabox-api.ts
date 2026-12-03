@@ -114,6 +114,7 @@ export function createInstaBoxClient({ getToken, fetchImpl, baseUrl = '/api/inst
     listDevices: () => request<{ devices: InstaBoxDevice[] }>('/devices', 'GET', undefined, 25_000),
     createDevice: (requestId: string) => request<{ device: InstaBoxDevice; note?: string }>('/devices', 'POST', { requestId }, 60_000),
     lifecycle: (id: string, action: InstaBoxLifecycle) => request<{ device: InstaBoxDevice }>(devicePath(id, action), 'POST', {}, 60_000),
+    launchWebApp: (id: string, appId: string) => request<{ appId: string; label: string; mode: 'web'; opened: boolean }>(devicePath(id, 'launch'), 'POST', { appId }, 35_000),
     verify: (id: string) => request<{ ready: boolean; failedChecks: string[]; device: InstaBoxDevice }>(devicePath(id, 'verify'), 'POST', {}, 65_000),
     stream: (id: string) => request<InstaBoxStream>(devicePath(id, 'stream'), 'POST', { viewOnly: false }, 55_000),
     revokeStream: (id: string) => request<{ revoked: boolean }>(devicePath(id, 'stream'), 'DELETE', undefined, 25_000),

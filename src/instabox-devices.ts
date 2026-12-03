@@ -126,13 +126,26 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
     createButton.title = plan?.canCreate ? '' : creationNote(plan);
   }
 
+  function renderScreenPlaceholder(message: string): void {
+    const placeholder = el('div', 'grix-instabox-screen-placeholder');
+    placeholder.append(el('span', '', message));
+    const readyDevice = devices.find((device) => device.verified);
+    if (readyDevice) {
+      const openButton = el('button', 'grix-cloud-primary', 'Open phone');
+      openButton.type = 'button';
+      openButton.addEventListener('click', () => { void openPhone(readyDevice); });
+      placeholder.append(openButton);
+    }
+    viewer.replaceChildren(placeholder);
+    viewer.hidden = false;
+  }
+
   function stopStream(revoke: boolean): void {
     if (streamTimer !== null) window.clearInterval(streamTimer);
     streamTimer = null;
     const id = openDeviceId;
     openDeviceId = null;
-    viewer.replaceChildren(el('div', 'grix-instabox-screen-placeholder', 'Your connected Android screen will appear here when the phone is opened.'));
-    viewer.hidden = false;
+    renderScreenPlaceholder('Your connected Android screen will appear here when the phone is opened.');
     // The link is a short-lived credential: it lives only in the iframe and is dropped here.
     if (revoke && id) void client.revokeStream(id).catch(() => undefined);
   }
@@ -147,11 +160,18 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
       const url = safeStreamUrl(link.url);
       if (!url) throw new InstaBoxApiError(502, 'bad_link', 'InstaBox returned an unusable screen link. Try again.');
       showViewer(device, url, link.expiresAt);
+      setStatus('');
       notify('', 'info');
     } catch (error) {
       if (run !== generation) return;
-      notify(errorText(error), 'error');
-      if (error instanceof InstaBoxApiError && (error.code === 'DEVICE_NOT_READY' || error.status === 404)) await reload();
+      const detail = errorText(error);
+      setStatus('The Android phone is running, but its live screen could not be opened: ' + detail, 'error');
+      renderScreenPlaceholder('The phone is listed, but its live screen could not be opened. Use Open phone to retry.');
+      notify(detail, 'error');
+      // Refresh the reported device state without recursively starting another stream request.
+      if (error instanceof InstaBoxApiError && (error.code === 'DEVICE_NOT_READY' || error.status === 404)) {
+        await refreshDevices().catch(() => undefined);
+      }
     } finally {
       if (run === generation) { busyId = null; renderDevices(); }
     }
@@ -182,12 +202,12 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
       const left = secondsUntil(expiresAt);
       if (left === null) { countdown.textContent = 'Screen link is short-lived.'; return; }
       if (left <= 0) {
-        // Expired: drop the iframe and its link, keep the bar so a new link is one click away.
+        // Expired links must not leave the device marked as already open.
         frame.removeAttribute('src');
-        frame.remove();
-        countdown.textContent = 'Screen link expired. Get a new link to continue.';
+        if (openDeviceId === device.id) openDeviceId = null;
         if (streamTimer !== null) window.clearInterval(streamTimer);
         streamTimer = null;
+        renderScreenPlaceholder('The screen link expired. Tap Open phone to reconnect.');
         return;
       }
       countdown.textContent = 'Screen link expires in ' + formatCountdown(left);
@@ -313,7 +333,11 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
       setStatus('');
       if (openDeviceId && !devices.some((device) => device.id === openDeviceId)) stopStream(true);
       const connectedDevice = devices.find((device) => device.verified);
-      if (connectedDevice && openDeviceId !== connectedDevice.id) void openPhone(connectedDevice);
+      const screenIsAttached = Boolean(viewer.querySelector('iframe.grix-instabox-frame'));
+      if (connectedDevice && (openDeviceId !== connectedDevice.id || !screenIsAttached)) {
+        await openPhone(connectedDevice);
+        if (!viewer.querySelector('iframe.grix-instabox-frame')) return false;
+      }
       for (const device of devices) if (device.state === 'provisioning' && !verifying.has(device.id)) void autoVerify(device.id, false);
       return true;
     } catch (error) {

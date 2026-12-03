@@ -165,6 +165,10 @@ export function createCustomerRoutes({ pool, instabox, readJson, send, intIn, al
         return true;
       }
       const input = await readJson(request);
+      // The Android template includes the desktop, but it is not running until explicitly started.
+      // InstaBox documents start() as safe to repeat; start it before issuing the viewer URL so
+      // the iframe does not sit forever on "Waiting for the desktop…".
+      await instabox.desktopStart(machineId);
       // Returned once, to this owner only. Never stored or logged; the caller must treat it as a bearer credential.
       const link = await instabox.desktopStreamUrl(machineId, { viewOnly: input.viewOnly === true, ttlSeconds: intIn(input.ttlSeconds, 60, 600, 600) });
       send(response, 200, { url: link.url, expiresAt: link.expiresAt });

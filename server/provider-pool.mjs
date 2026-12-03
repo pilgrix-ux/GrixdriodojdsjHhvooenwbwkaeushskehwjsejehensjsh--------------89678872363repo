@@ -27,7 +27,8 @@ export class DistributedProviderPool {
   async provision(input = {}) {
     const request = makeSessionRequest(input);
     const snapshots = await this.providerSnapshots();
-    const eligible = snapshots.filter((snapshot) => this.adapters.has(snapshot.id) && (!input.providerId || snapshot.id === input.providerId));
+    const excludedProviders = new Set(Array.isArray(input.excludeProviderIds) ? input.excludeProviderIds : []);
+    const eligible = snapshots.filter((snapshot) => this.adapters.has(snapshot.id) && !excludedProviders.has(snapshot.id) && (!input.providerId || snapshot.id === input.providerId));
     const choice = chooseProvider(eligible, request);
     if (!choice.provider) {
       const error = new Error('No provider can satisfy this Android session within current health, persistence, runtime and quota limits.');
@@ -118,6 +119,65 @@ export class DistributedProviderPool {
       }
       throw error;
     }
+  }
+
+  /**
+   * Replace a failed/exhausted runtime with a new device on a different eligible provider.
+   * Android userdata is deliberately not copied between runtimes; the old provider node
+   * and its persistent volume remain registered for later recovery/export.
+   */
+  async failover({ providerId, externalId, ...input } = {}) {
+    if (!providerId || !externalId) throw new Error('providerId and externalId are required for failover.');
+    const previous = await this.findNode(providerId, externalId);
+    if (!previous) throw new Error('The failed provider device is not registered.');
+    const ownerId = input.ownerId || previous.capabilities?.ownerId || null;
+    const requestId = String(input.requestId || 'failover-' + externalId).slice(0, 100);
+    const destination = await this.provision({
+      ...input,
+      ownerId,
+      requestId,
+      providerId: undefined,
+      excludeProviderIds: [providerId],
+      androidVersion: input.androidVersion || previous.capabilities?.androidVersion || '14',
+      deviceModel: input.deviceModel || previous.capabilities?.deviceModel || 'generic_x86_64',
+      storagePolicy: 'persistent',
+    });
+
+    const oldAdapter = this.adapters.get(providerId);
+    let oldRuntimePaused = false;
+    if (oldAdapter && typeof oldAdapter.pause === 'function') {
+      try { await oldAdapter.pause(externalId); oldRuntimePaused = true; } catch { /* Preserve registry + disk even if host is offline. */ }
+    }
+    const oldNode = await this.registry.upsertProviderNode({
+      providerId,
+      externalId,
+      label: previous.label,
+      state: 'cooldown',
+      sessionExpiresAt: previous.session_expires_at,
+      capabilities: previous.capabilities,
+      resourceSnapshot: {
+        ...previous.resource_snapshot,
+        failover: {
+          destinationProviderId: destination.providerId,
+          destinationExternalId: destination.externalId,
+          oldRuntimePaused,
+          dataCopied: false,
+          at: new Date(this.now()).toISOString(),
+        },
+      },
+    });
+    return {
+      ...destination,
+      failover: {
+        previousProviderId: providerId,
+        previousExternalId: externalId,
+        previousNode: oldNode,
+        oldRuntimePaused,
+        dataContinuity: 'reinstall-and-restore-supported-data-only',
+        dataCopied: false,
+        note: 'The old persistent volume was preserved. Cross-runtime userdata was not copied; restore supported exports/APKs and sign in again where required.',
+      },
+    };
   }
 
   async markReady(providerId, externalId, handshake = {}) {

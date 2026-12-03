@@ -40,19 +40,6 @@ type DeviceOptionsResponse = {
   targets?: DeviceTarget[];
 };
 
-type CloudDevice = {
-  id: string;
-  name: string;
-  profile: 'compact' | 'standard';
-  android_release: string | null;
-  device_model: string;
-  state: 'provisioning' | 'stopped' | 'starting' | 'running' | 'stopping' | 'error' | 'deleting';
-  storage_state: 'pending' | 'attached' | 'snapshotting' | 'error';
-  storage_bytes: number;
-  stream_state: 'disabled' | 'starting' | 'ready' | 'error';
-  created_at: string;
-};
-
 type CloudDeviceAction = {
   id: string;
   status: 'queued' | 'processing' | 'completed' | 'failed';
@@ -124,7 +111,7 @@ function normalizeGrixdroidSiteUrl(value: string): string | null {
 
 const GRIXDROID_SITE_URL = normalizeGrixdroidSiteUrl(import.meta.env.VITE_GRIXDROID_SITE_URL || '') || DEFAULT_GRIXDROID_SITE_URL;
 const GOOGLE_SIGNIN_START_PARAM = 'grix-google-start';
-const WHEP_BASE_URL = (import.meta.env.VITE_GRIXDROID_WHEP_BASE_URL || '').replace(/\/+$/, '');
+
 const configured = Boolean(SUPABASE_URL && SUPABASE_KEY);
 const authBase = SUPABASE_URL + '/auth/v1';
 const SESSION_STORAGE_KEY = 'grixdroid.auth.session.v1';
@@ -271,7 +258,6 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
   const requestList = get<HTMLElement>('#grix-cloud-request-list');
   const accountLabel = get<HTMLElement>('#grix-cloud-account');
   const viewer = get<HTMLElement>('#grix-cloud-viewer');
-  const viewerTitle = get<HTMLElement>('#grix-cloud-viewer-title');
   const viewerStatus = get<HTMLElement>('#grix-cloud-viewer-status');
   const viewerInputStatus = get<HTMLElement>('#grix-cloud-viewer-input-status');
   const viewerVideo = get<HTMLVideoElement>('#grix-cloud-viewer-video');
@@ -311,23 +297,6 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
     accountLabel.textContent = accountEmail || 'Account connected';
   }
 
-  async function waitForIceGathering(peer: RTCPeerConnection): Promise<void> {
-    if (peer.iceGatheringState === 'complete') return;
-    await new Promise<void>((resolve) => {
-      const timeout = window.setTimeout(finish, 7000);
-      function finish(): void {
-        window.clearTimeout(timeout);
-        peer.removeEventListener('icegatheringstatechange', onChange);
-        resolve();
-      }
-      function onChange(): void {
-        if (peer.iceGatheringState === 'complete') finish();
-      }
-      peer.addEventListener('icegatheringstatechange', onChange);
-      onChange();
-    });
-  }
-
   async function closeViewer(): Promise<void> {
     const resource = viewerResource;
     const token = viewerToken;
@@ -346,85 +315,6 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
         headers: { Authorization: 'Bearer ' + token },
         cache: 'no-store',
       }).catch(() => undefined);
-    }
-  }
-
-  async function openViewer(device: CloudDevice): Promise<void> {
-    if (!WHEP_BASE_URL) throw new Error('Set VITE_GRIXDROID_WHEP_BASE_URL to the HTTPS MediaMTX address to enable browser streaming.');
-    if (!authSession) throw new Error('Sign in before opening a device stream.');
-    if (device.state !== 'running' || device.stream_state !== 'ready') throw new Error('This Android device does not currently have a ready WebRTC stream.');
-
-    await closeViewer();
-    viewerDeviceId = device.id;
-    viewer.hidden = false;
-    viewerTitle.textContent = device.name;
-    screenOrientation = 'portrait';
-    nightModeEnabled = false;
-    fontScaleIndex = 0;
-    get<HTMLElement>('#grix-cloud-session-settings').hidden = true;
-    get<HTMLElement>('#grix-cloud-store-panel').hidden = true;
-    get<HTMLElement>('#grix-cloud-device-controls').hidden = true;
-    get<HTMLElement>('#grix-cloud-devtools').hidden = true;
-    get<HTMLButtonElement>('#grix-cloud-controls-show').classList.add('selected');
-    get<HTMLButtonElement>('#grix-cloud-controls-hide').classList.remove('selected');
-    get<HTMLButtonElement>('#grix-cloud-devtools-show').classList.remove('selected');
-    get<HTMLButtonElement>('#grix-cloud-devtools-hide').classList.add('selected');
-    get<HTMLElement>('#grix-cloud-phone-wrap').style.setProperty('--device-scale', '1');
-    resolutionSelect.value = '';
-    lastConfirmedResolutionPreset = '';
-    get<HTMLElement>('#grix-cloud-phone-wrap').style.setProperty('--device-ratio', '9 / 20');
-    get<HTMLElement>('#grix-cloud-viewer-menu').setAttribute('aria-expanded', 'false');
-    get<HTMLElement>('#grix-cloud-detail-device').textContent = 'Cloud Android · ' + device.name;
-    get<HTMLElement>('#grix-cloud-detail-android').textContent = device.android_release ? 'Android ' + device.android_release : 'Not reported';
-    get<HTMLElement>('#grix-cloud-detail-model').textContent = device.device_model
-      ? (DEVICE_MODEL_LABELS[device.device_model] || device.device_model.replace(/_/g, ' '))
-      : 'Not reported';
-    get<HTMLElement>('#grix-cloud-detail-profile').textContent = device.profile;
-    get<HTMLElement>('#grix-cloud-detail-state').textContent = device.state;
-    get<HTMLElement>('#grix-cloud-detail-stream').textContent = device.stream_state;
-    get<HTMLElement>('#grix-cloud-detail-storage').textContent = device.storage_state;
-    viewerInputStatus.textContent = 'Tap or swipe the phone screen to control Android.';
-    viewerStatus.textContent = 'Negotiating a secure WebRTC connection…';
-    const token = await accessToken();
-    const peer = new RTCPeerConnection();
-    viewerPeer = peer;
-    peer.addTransceiver('video', { direction: 'recvonly' });
-    peer.ontrack = (event) => {
-      viewerVideo.srcObject = event.streams[0] || new MediaStream([event.track]);
-      viewerStatus.textContent = 'Connected · live Android screen';
-      void viewerVideo.play().catch(() => undefined);
-    };
-    peer.onconnectionstatechange = () => {
-      if (peer.connectionState === 'failed' || peer.connectionState === 'disconnected') {
-        viewerStatus.textContent = 'Connection lost. Close this viewer and try again.';
-      }
-    };
-
-    try {
-      await peer.setLocalDescription(await peer.createOffer());
-      await waitForIceGathering(peer);
-      const endpoint = WHEP_BASE_URL + '/' + encodeURIComponent(device.id) + '/whep';
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/sdp',
-          Authorization: 'Bearer ' + token,
-        },
-        body: peer.localDescription?.sdp || '',
-        cache: 'no-store',
-      });
-      if (!response.ok) {
-        const detail = await response.text();
-        throw new Error(detail || 'WebRTC playback request failed (' + response.status + ').');
-      }
-      const answer = await response.text();
-      const location = response.headers.get('Location');
-      if (location) viewerResource = new URL(location, endpoint).toString();
-      viewerToken = token;
-      await peer.setRemoteDescription({ type: 'answer', sdp: answer });
-    } catch (error) {
-      await closeViewer();
-      throw error;
     }
   }
 

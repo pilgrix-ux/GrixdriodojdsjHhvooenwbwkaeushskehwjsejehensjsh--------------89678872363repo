@@ -13,7 +13,7 @@ This is a separate, private Railway service. It is not the Vite website and must
 - `FREESTYLE_API_KEY`: separate Freestyle credential.
 - `FREESTYLE_ANDROID_SNAPSHOT_ID`: required before Freestyle can be enabled.
 
-Do not reuse one provider's key for another provider. Do not add these values to Vite/VITE_ variables or commit them.
+Do not reuse one provider's key for another provider. Do not add these values to Vite/VITE_ variables or commit them. A publishable key or a malformed/placeholder JWT will not authorize the private provider-registry RPCs.
 
 ## Provider configuration
 

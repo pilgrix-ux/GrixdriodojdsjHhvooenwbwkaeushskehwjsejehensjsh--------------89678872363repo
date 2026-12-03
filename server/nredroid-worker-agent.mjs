@@ -5,6 +5,7 @@ import { promisify } from 'node:util';
 import { access, mkdir } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import os from 'node:os';
 
@@ -253,7 +254,7 @@ export function createNredroidWorkerAgent({ env = process.env, logger = console 
   return { server };
 }
 
-if (process.argv[1] && import.meta.url === new URL('file://' + process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const { server } = createNredroidWorkerAgent();
   server.listen(PORT, HOST, () => console.log('GRIXDroid Nredroid worker listening on ' + HOST + ':' + PORT));
   const shutdown = () => server.close(() => process.exit(0));

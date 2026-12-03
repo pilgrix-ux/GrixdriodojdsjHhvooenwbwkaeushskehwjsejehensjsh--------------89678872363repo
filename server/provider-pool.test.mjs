@@ -245,3 +245,37 @@ test('failover provisions on a different provider and preserves the old persiste
   assert.equal(registry.nodes.find((n) => n.external_id === 'insta-new').node_state, 'provisioning');
   assert.deepEqual(calls, [['pause', 'nr_old']]);
 });
+
+
+test('expired provider cleanup failure marks the node unhealthy and preserves its disk', async () => {
+  const registry = fakeRegistry();
+  registry.nodes.push({
+    provider_id: 'instabox',
+    external_id: 'machine-offline',
+    label: 'offline machine',
+    node_state: 'ready',
+    session_expires_at: new Date(Date.now() - 60_000).toISOString(),
+    capabilities: { persistentStorage: true },
+    resource_snapshot: { disk: 'keep-this-volume' },
+  });
+  const adapter = {
+    id: 'instabox',
+    interactiveAndroid: true,
+    persistentStorage: true,
+    async stop() { throw new Error('provider API unreachable'); },
+  };
+  const pool = new DistributedProviderPool({
+    adapters: [adapter],
+    registry,
+    providerSnapshots: async () => [snapshot()],
+  });
+
+  const results = await pool.sweepExpired();
+  assert.equal(results.length, 1);
+  assert.equal(results[0].stopped, false);
+  assert.equal(results[0].registryUpdated, true);
+  assert.equal(registry.nodes[0].node_state, 'unhealthy');
+  assert.equal(registry.nodes[0].resource_snapshot.disk, 'keep-this-volume');
+  assert.equal(registry.nodes[0].resource_snapshot.persistentStoragePreserved, true);
+  assert.match(registry.nodes[0].resource_snapshot.expiryCleanupFailure, /provider API unreachable/);
+});

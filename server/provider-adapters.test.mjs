@@ -173,10 +173,10 @@ test('Nredroid adapter talks only to an enrolled worker agent and preserves its 
   assert.equal((await adapter.listDevices()).devices[0].id, id);
   const created = await adapter.create({ deviceId: 'grix-device', metadata: { androidVersion: '14' } });
   assert.equal(created.externalId, id);
-  assert.equal(JSON.parse(fake.calls.find((call) => call.method === 'POST' && call.path === '/api/v1/devices').options.body).androidVersion, '14');
+  assert.equal(fake.calls.find((call) => call.method === 'POST' && call.path === '/api/v1/devices').body.androidVersion, '14');
   assert.equal((await adapter.verify(id)).ready, true);
   await adapter.pause(id); await adapter.resume(id); await adapter.stop(id); await adapter.delete(id);
-  assert.ok(fake.calls.every((call) => call.options.headers.authorization === 'Bearer worker-secret'));
+  assert.ok(fake.calls.every((call) => call.headers.authorization === 'Bearer worker-secret'));
   assert.equal(adapter.interactiveAndroid, true);
   assert.equal(adapter.persistentStorage, true);
   assert.equal(NredroidAgentAdapter.nodeStateFor('running'), 'provisioning');

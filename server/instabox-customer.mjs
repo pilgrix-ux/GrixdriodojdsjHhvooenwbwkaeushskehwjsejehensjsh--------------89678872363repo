@@ -99,8 +99,8 @@ export function createCustomerRoutes({ pool, instabox, readJson, send, intIn, al
     try {
       const listed = await instabox.exec(machineId, ['adb', 'devices'], { timeoutSeconds: 10 });
       if (listed?.exitCode !== 0 || listed?.timedOut) return false;
-      const online = String(listed.stdout || '').split('\\n').slice(1)
-        .map((line) => line.trim().split(/\\s+/))
+      const online = String(listed.stdout || '').split(String.fromCharCode(10)).slice(1)
+        .map((line) => line.trim().split(/\s+/))
         .filter((parts) => parts.length >= 2 && parts[1] === 'device' && /^[A-Za-z0-9._:-]{1,64}$/.test(parts[0]));
       const serial = online.find((parts) => parts[0] === 'emulator-5554')?.[0] || online[0]?.[0];
       if (!serial) return false;
@@ -110,8 +110,8 @@ export function createCustomerRoutes({ pool, instabox, readJson, send, intIn, al
         instabox.exec(machineId, ['adb', '-s', serial, 'shell', 'wm', 'density'], { timeoutSeconds: 10 }),
       ]);
       if (size?.exitCode !== 0 || density?.exitCode !== 0 || size?.timedOut || density?.timedOut) return false;
-      const physicalSize = String(size.stdout || '').match(/Physical size:\\s*(\\d+)x(\\d+)/);
-      const physicalDensity = String(density.stdout || '').match(/Physical density:\\s*(\\d+)/);
+      const physicalSize = String(size.stdout || '').match(/Physical size:\s*(\d+)x(\d+)/);
+      const physicalDensity = String(density.stdout || '').match(/Physical density:\s*(\d+)/);
       if (!physicalSize) return false;
       const nativeWidth = Number(physicalSize[1]);
       const nativeHeight = Number(physicalSize[2]);
@@ -122,8 +122,8 @@ export function createCustomerRoutes({ pool, instabox, readJson, send, intIn, al
       const width = even(nativeWidth * scale);
       const height = even(nativeHeight * scale);
       const targetDensity = Math.max(120, Math.round(nativeDensity * scale));
-      const currentSize = String(size.stdout || '').match(/Override size:\\s*(\\d+)x(\\d+)/);
-      const currentDensity = String(density.stdout || '').match(/Override density:\\s*(\\d+)/);
+      const currentSize = String(size.stdout || '').match(/Override size:\s*(\d+)x(\d+)/);
+      const currentDensity = String(density.stdout || '').match(/Override density:\s*(\d+)/);
 
       if (!currentSize || Number(currentSize[1]) !== width || Number(currentSize[2]) !== height) {
         const changed = await instabox.exec(machineId, ['adb', '-s', serial, 'shell', 'wm', 'size', width + 'x' + height], { timeoutSeconds: 10 });

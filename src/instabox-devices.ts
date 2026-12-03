@@ -75,13 +75,14 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
   const facts = el('ul', 'grix-instabox-facts');
   const limits = el('p', 'grix-instabox-limits');
   const creation = el('p', 'grix-instabox-creation');
+  const compatibility = el('section', 'grix-instabox-compatibility');
   const status = el('div', 'grix-instabox-status');
   status.setAttribute('role', 'status');
   const list = el('div', 'grix-instabox-list');
   const viewer = el('div', 'grix-instabox-viewer');
   viewer.hidden = false;
   viewer.append(el('div', 'grix-instabox-screen-placeholder', 'Your connected Android screen will appear here when the phone is ready.'));
-  root.append(heading, facts, limits, creation, viewer, status, list);
+  root.append(heading, facts, limits, creation, compatibility, viewer, status, list);
 
   let plan: InstaBoxPlan | null = null;
   let platformFacts: InstaBoxFacts | null = null;
@@ -120,8 +121,43 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
     facts.replaceChildren(...items.map((text) => el('li', '', text)));
     const runMinutes = Math.round((info?.freePlan.initialRunSeconds || 7200) / 60);
     const idleMinutes = Math.round((info?.freePlan.idlePauseSeconds || 1800) / 60);
-    limits.textContent = 'Free plan: one phone, ' + Math.round(runMinutes / 60) + '-hour maximum run, paused after ' + idleMinutes + ' minutes idle. Not available 24/7.';
+    limits.textContent = 'Free plan: one phone, ' + Math.round(runMinutes / 60) + '-hour maximum run, paused after ' + idleMinutes + ' minutes idle. Not available 24/7. The time limit ends a run, not the saved phone: Start or Resume reopens the same device and its saved apps and data.';
     creation.textContent = creationNote(plan);
+
+    if (info?.appCompatibility) {
+      const heading = el('strong', '', 'Native app compatibility');
+      const explanation = el('p', '', 'This is a Redroid-based Android container, not a Play Protect-certified OEM handset. WhatsApp may still warn that modified/custom ROMs are unsupported. GRIXDroid will not spoof certification or bypass app security checks.');
+      const constraints = el('p', '', info.compatibilityNote + ' Play Protect certification: ' + info.playProtectCertification + '.');
+      const links = el('div', 'grix-instabox-compatibility-links');
+      const apps = [
+        ['WhatsApp', info.appCompatibility.whatsapp],
+        ['TikTok', info.appCompatibility.tiktok],
+        ['YouTube', info.appCompatibility.youtube],
+      ] as const;
+      const statusLabels: Record<string, string> = {
+        'not-guaranteed': 'Native app: not guaranteed',
+        'architecture-dependent': 'Native app: depends on x86_64 support',
+        limited: 'Native app: some features may be limited',
+      };
+      for (const [name, app] of apps) {
+        const item = el('div', 'grix-instabox-compatibility-item');
+        const copy = el('div');
+        copy.append(el('strong', '', name + ' · ' + (statusLabels[app.native] || 'Native app: compatibility not verified')));
+        copy.append(el('p', '', app.note));
+        const link = el('a', '', 'Open ' + app.webLabel);
+        link.href = app.webUrl;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        copy.append(link);
+        item.append(copy);
+        links.append(item);
+      }
+      const fallbackNote = el('p', 'grix-instabox-compatibility-footnote', 'These links open the official web versions in a browser tab. To use them inside the virtual phone, open Chrome on Android and enter the same web address. WhatsApp Web requires you to link your account.');
+      compatibility.replaceChildren(heading, explanation, constraints, links, fallbackNote);
+    } else {
+      compatibility.replaceChildren();
+    }
+
     createButton.disabled = !plan?.canCreate || creating;
     createButton.title = plan?.canCreate ? '' : creationNote(plan);
   }
@@ -290,7 +326,10 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
       const meta = el('p', 'grix-instabox-meta', 'Android ' + device.platform.android + ' · ' + device.platform.architecture + ' · No Google Play · Software graphics');
       card.append(top, meta);
       const left = device.verified ? secondsUntil(device.sessionExpiresAt) : null;
-      if (left !== null) card.append(el('p', 'grix-instabox-meta', left > 0 ? 'Run ends in about ' + Math.max(1, Math.round(left / 60)) + ' min, or earlier after 30 idle minutes.' : 'The run limit has passed. Sync status to refresh.'));
+      if (left !== null) card.append(el('p', 'grix-instabox-meta', left > 0 ? 'Run ends in about ' + Math.max(1, Math.round(left / 60)) + ' min, or earlier after 30 idle minutes.' : 'The run limit has passed. Start or Resume will reopen this same saved phone.'));
+      if (device.state === 'stopped' || device.state === 'paused') {
+        card.append(el('p', 'grix-instabox-persistence-note', 'Your saved Android phone is kept. Starting or resuming reuses this device; it does not create a blank phone.'));
+      }
       const failed = failedCheckLabels(device.failedChecks);
       if (device.state === 'unhealthy' || (!device.verified && failed.length)) {
         card.append(el('p', 'grix-instabox-warning', failed.length ? 'Last check failed: ' + failed.join(', ') + '.' : 'The last check failed.'));

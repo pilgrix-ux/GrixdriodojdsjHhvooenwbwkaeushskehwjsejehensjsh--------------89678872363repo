@@ -48,8 +48,8 @@ test('InstaBox creates the documented Android template with idempotency key afte
   assert.equal(result.externalId, MACHINE_ID);
   assert.equal(result.operationId, 'op_1');
   const create = fake.calls.find((call) => call.method === 'POST');
-  assert.deepEqual(Object.keys(create.body).sort(), ['metadata', 'name', 'template']);
-  assert.equal(create.body.template, 'android');
+  assert.deepEqual(Object.keys(create.body).sort(), ['metadata', 'name', 'templateId']);
+  assert.equal(create.body.templateId, 'android');
   assert.equal(create.body.name, 'grix-device-456');
   assert.equal(create.headers['Idempotency-Key'], 'grix-create-device-456');
   assert.equal(create.headers['x-api-key'], 'test');

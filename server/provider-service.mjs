@@ -122,6 +122,7 @@ export function createProviderService({ env = process.env, logger = console, ada
           // Capabilities are facts about the adapter; configuration may only withhold them, never grant them.
           interactiveAndroid: Boolean(adapter?.interactiveAndroid) && p.interactiveAndroid !== false,
           persistentStorage: Boolean(adapter?.persistentStorage) && p.persistentStorage !== false,
+          supportsBrowserStreaming: adapter?.supportsBrowserStreaming !== false,
           ...(adapter?.androidVersions ? { androidVersions: adapter.androidVersions } : {}),
           ...(host ? { hostCapacity: host.host || null, hostKernel: host.kernel || null, hostGpu: host.gpu === true } : {}),
           running: Math.max(Number(p.running) || 0, nodes.filter((n) => n.provider_id === p.id && COUNTED_NODE_STATES.has(n.node_state)).length),
@@ -233,7 +234,7 @@ export function createProviderService({ env = process.env, logger = console, ada
     if (request.method === 'POST' && path === '/v1/nredroid/devices') {
       const input = await readJson(request);
       const sessionSeconds = intIn(input.sessionSeconds, 60, nredroid.maxSessionSeconds, nredroid.maxSessionSeconds);
-      send(response, 202, await pool.provision({ ...input, sessionSeconds, providerId: 'nredroid' }));
+      send(response, 202, await pool.provision({ ...input, sessionSeconds, providerId: 'nredroid', requiresBrowserStreaming: false }));
       return true;
     }
     const match = path.match(/^\/v1\/nredroid\/devices\/(nr_[a-f0-9-]{36})(?:\/(verify|start|pause|resume|stop|delete|stream))?$/i);

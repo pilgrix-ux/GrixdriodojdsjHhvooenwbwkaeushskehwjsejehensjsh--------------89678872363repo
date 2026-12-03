@@ -15,7 +15,6 @@ const USER_ID = '44444444-4444-4444-8444-444444444444';
 const SESSION_ID = '55555555-5555-4555-8555-555555555555';
 const API_TOKEN = 'grixdroid-ci-worker-token-keep-local-only-2026';
 const SETTING_VALUE = 'survives_worker_stop_and_start';
-const PERSISTENCE_PROBE_PATH = '/sdcard/Download/grixdroid-persistence-probe.txt';
 
 async function run(file, args, options = {}) {
   return execFileAsync(file, args, {
@@ -68,26 +67,36 @@ async function listen(server) {
 async function main() {
   const sdkRoot = process.env.ANDROID_SDK_ROOT || process.env.ANDROID_HOME;
   const runnerTemp = process.env.RUNNER_TEMP || os.tmpdir();
-  // Reuse the emulator-runner AVD instead of booting a second emulator.
-  // This keeps the free macOS runner within its memory budget and lets the
-  // worker exercise a real stop/restart cycle against the already-booted AVD.
+  // Give the worker an AVD it owns instead of attaching it to the emulator-runner's
+  // already-running AVD. This makes the stop/restart persistence check deterministic.
   const avdHome = process.env.ANDROID_AVD_HOME || path.join(os.homedir(), '.android', 'avd');
-  const avdName = process.env.GRIXDROID_SMOKE_AVD_NAME || 'grixdroid-real-android';
+  const avdName = process.env.GRIXDROID_SMOKE_AVD_NAME || 'grixdroid-worker-persistence';
   const systemImage = process.env.GRIXDROID_SYSTEM_IMAGE || 'system-images;android-35;google_apis_playstore;x86_64';
   if (!sdkRoot) throw new Error('The Android Emulator smoke job did not provide ANDROID_SDK_ROOT or ANDROID_HOME.');
 
   const adb = process.env.ADB_PATH || path.join(sdkRoot, 'platform-tools', 'adb');
-  const emulator = process.env.EMULATOR_PATH || path.join(sdkRoot, 'emulator', 'emulator');
-  const devices = await run(adb, ['devices']);
-  const serialMatch = String(devices.stdout).match(/^(emulator-(\d+))\s+device$/m);
-  if (!serialMatch) throw new Error('No booted Android Emulator is available for the worker integration test.');
-  const serial = serialMatch[1];
-  const port = Number(serialMatch[2]);
-  const avdNames = await run(emulator, ['-list-avds'], {
-    env: { ...process.env, ANDROID_AVD_HOME: avdHome, ANDROID_SDK_ROOT: sdkRoot, ANDROID_HOME: sdkRoot },
-  });
-  if (!String(avdNames.stdout).split(/\r?\n/).map((value) => value.trim()).includes(avdName)) {
-    throw new Error('The emulator-runner AVD ' + avdName + ' was not found in ' + avdHome + '.');
+  const avdManager = process.env.AVDMANAGER_PATH || path.join(sdkRoot, 'cmdline-tools', 'latest', 'bin', 'avdmanager');
+  await run(adb, ['start-server']);
+
+  // Release the emulator-runner device so this worker owns the Android process.
+  const initialDevices = String((await run(adb, ['devices'])).stdout);
+  const initialSerials = [...initialDevices.matchAll(/^(emulator-\\d+)\\s+(?:device|offline)$/gm)].map((match) => match[1]);
+  for (const initialSerial of initialSerials) {
+    await run(adb, ['-s', initialSerial, 'emu', 'kill'], { timeout: 10000 }).catch(() => {});
+    await waitFor(async () => {
+      const currentDevices = String((await run(adb, ['devices'])).stdout);
+      return !currentDevices.split(/\\r?\\n/).some((line) => line.startsWith(initialSerial + '\\t') || line.startsWith(initialSerial + ' '));
+    }, 'the emulator-runner device to shut down', 60000);
+  }
+
+  // Create an isolated AVD; the worker will start it, stop it, then start this same
+  // AVD again. The AVD's userdata image stays under ANDROID_AVD_HOME across both boots.
+  await createAvd(avdManager, avdHome, sdkRoot, avdName, systemImage);
+  const port = 5554;
+  const serial = 'emulator-' + port;
+  const remainingDevices = String((await run(adb, ['devices'])).stdout);
+  if (remainingDevices.split(/\\r?\\n/).some((line) => line.startsWith(serial + '\\t') || line.startsWith(serial + ' '))) {
+    throw new Error('The worker smoke-test emulator port is still occupied: ' + serial);
   }
 
   const dataRoot = path.join(runnerTemp, 'grixdroid-worker-integration-data');
@@ -105,7 +114,7 @@ async function main() {
     deviceDir,
     port,
     serial,
-    state: 'running',
+    state: 'stopped',
     androidRelease: null,
     resolution: { width: 0, height: 0 },
   }, null, 2), { mode: 0o600 });
@@ -155,6 +164,7 @@ async function main() {
   const workerEnv = {
     ...process.env,
     ANDROID_SDK_ROOT: sdkRoot,
+    ANDROID_AVD_HOME: avdHome,
     GRIXDROID_DATA_ROOT: dataRoot,
     GRIXDROID_SYSTEM_IMAGE: systemImage,
     GRIXDROID_WORKER_ID: WORKER_ID,
@@ -205,11 +215,13 @@ async function main() {
       throw new Error('Worker did not verify the Android 15 Play Store system image: ' + JSON.stringify(listBefore));
     }
 
-    const persistenceProbeFile = path.join(runnerTemp, 'grixdroid-android-persistence-probe.txt');
-    await writeFile(persistenceProbeFile, SETTING_VALUE + '\n');
-    await run(adb, ['-s', serial, 'shell', 'mkdir', '-p', '/sdcard/Download']);
-    await run(adb, ['-s', serial, 'push', persistenceProbeFile, PERSISTENCE_PROBE_PATH]);
-    await run(adb, ['-s', serial, 'shell', 'sync']);
+    // Probe Android's durable SettingsProvider database rather than shared-storage/FUSE.
+    // This tests the userdata image without relying on external-storage mount timing.
+    await run(adb, ['-s', serial, 'shell', 'settings', 'put', 'global', 'grixdroid_persistence_probe', SETTING_VALUE]);
+    const writtenValue = String((await run(adb, ['-s', serial, 'shell', 'settings', 'get', 'global', 'grixdroid_persistence_probe'])).stdout).trim();
+    if (writtenValue !== SETTING_VALUE) {
+      throw new Error('Android did not persist the probe value before shutdown (found: ' + writtenValue + ').');
+    }
 
     console.log('[smoke] Asking GRIXDroid worker to stop the Android device without wiping it.');
     const stopped = await api('POST', '/api/v1/devices/' + DEVICE_ID + '/stop');
@@ -222,9 +234,9 @@ async function main() {
     const restarted = await api('POST', '/api/v1/devices/' + DEVICE_ID + '/start');
     if (restarted.device?.state !== 'running') throw new Error('Worker did not return the restarted device to running state.');
 
-    const retainedValue = String((await run(adb, ['-s', serial, 'shell', 'cat', PERSISTENCE_PROBE_PATH])).stdout).trim();
+    const retainedValue = String((await run(adb, ['-s', serial, 'shell', 'settings', 'get', 'global', 'grixdroid_persistence_probe'])).stdout).trim();
     if (retainedValue !== SETTING_VALUE) {
-      throw new Error('Android shared-storage data did not survive the worker stop/start cycle (found: ' + retainedValue + ').');
+      throw new Error('Android Settings data did not survive the worker stop/start cycle (found: ' + retainedValue + ').');
     }
 
     const after = (await api('GET', '/api/v1/devices')).devices?.find((item) => item.id === DEVICE_ID);
@@ -240,10 +252,10 @@ async function main() {
     await writeFile(path.join(runnerTemp, 'grixdroid-android-activities.txt'), activities.stdout);
     await writeFile(path.join(runnerTemp, 'grixdroid-android-smoke.txt'),
       'Passed: real Android API ' + after.androidSdk + ', Android ' + after.androidRelease +
-      ', Play Store + Google Play services verified, and Android Settings data survived GRIXDroid worker stop/start.\n');
+      ', Play Store + Google Play services verified, and a SettingsProvider value survived GRIXDroid worker stop/start.\n');
 
     console.log('[smoke] PASS: GRIXDroid worker stopped and restarted real Android ' + after.androidRelease +
-      ' with Play Store; an Android shared-storage file was retained.');
+      ' with Play Store; an Android SettingsProvider value was retained.');
   } finally {
     if (worker && worker.exitCode === null) {
       worker.kill('SIGTERM');

@@ -256,3 +256,38 @@ test('provider service provisions Nredroid only when the enrolled host reports h
   assert.equal(stream.status, 503);
   assert.equal((await stream.json()).code, 'NREDROID_STREAM_GATEWAY_NOT_READY');
 });
+
+
+test('expired provider leases do not consume live provider concurrency slots', async (t) => {
+  const expiredNode = {
+    ...readyNode,
+    session_expires_at: new Date(Date.now() - 60_000).toISOString(),
+  };
+  const registry = {
+    async listProviders() { return [expiredNode]; },
+    async upsertProviderNode() {},
+    async recordUsage() {},
+  };
+  const adapter = {
+    id: 'instabox',
+    kind: 'android-container-vm',
+    interactiveAndroid: true,
+    persistentStorage: true,
+    supportsBrowserStreaming: true,
+    maxSessionSeconds: 7200,
+  };
+  const { server } = createProviderService({
+    env: { ...env, PROVIDER_POOL_CONFIG_JSON: instaConfig },
+    adapters: [adapter],
+    registry,
+    logger: { error() {} },
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+
+  const response = await fetch('http://127.0.0.1:' + server.address().port + '/v1/providers', { headers: auth });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.configured[0].running, 0);
+  assert.equal(body.nodes[0].node_state, 'ready', 'the read-only capacity check must not mutate registry state');
+});

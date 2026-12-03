@@ -79,13 +79,14 @@ async function main() {
   await run(adb, ['start-server']);
 
   // Release the emulator-runner device so this worker owns the Android process.
+  const listedSerial = (line) => line.trim().split('\\t')[0].split(' ')[0];
   const initialDevices = String((await run(adb, ['devices'])).stdout);
-  const initialSerials = initialDevices.split(String.fromCharCode(10)).map((line) => line.trim().split(' ')[0]).filter((serial) => serial.startsWith('emulator-'));
+  const initialSerials = initialDevices.split(String.fromCharCode(10)).map(listedSerial).filter((serial) => serial.startsWith('emulator-'));
   for (const initialSerial of initialSerials) {
     await run(adb, ['-s', initialSerial, 'emu', 'kill'], { timeout: 10000 }).catch(() => {});
     await waitFor(async () => {
       const currentDevices = String((await run(adb, ['devices'])).stdout);
-      return !currentDevices.split(String.fromCharCode(10)).some((line) => line.trim().split(' ')[0] === initialSerial);
+      return !currentDevices.split(String.fromCharCode(10)).some((line) => listedSerial(line) === initialSerial);
     }, 'the emulator-runner device to shut down', 60000);
   }
 
@@ -95,7 +96,7 @@ async function main() {
   const port = 5554;
   const serial = 'emulator-' + port;
   const remainingDevices = String((await run(adb, ['devices'])).stdout);
-  if (remainingDevices.split(String.fromCharCode(10)).some((line) => line.trim().split(' ')[0] === serial)) {
+  if (remainingDevices.split(String.fromCharCode(10)).some((line) => listedSerial(line) === serial)) {
     throw new Error('The worker smoke-test emulator port is still occupied: ' + serial);
   }
 

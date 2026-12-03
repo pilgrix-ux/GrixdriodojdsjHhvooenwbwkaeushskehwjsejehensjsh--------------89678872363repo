@@ -120,8 +120,8 @@ jobs:
             adb shell pm path com.android.vending
             adb shell pm path com.google.android.gms
 
-            echo "Launching the Play Store app (no Google account is added in CI):"
-            adb shell monkey -p com.android.vending 1
+            echo "Resolving the Play Store launcher activity (no Google account is added in CI):"
+            PLAY_STORE_COMPONENT=$(adb shell cmd package resolve-activity --brief --user 0 -a android.intent.action.MAIN -c android.intent.category.LAUNCHER com.android.vending | tr -d '\r' | grep -F 'com.android.vending/' | tail -n 1) && test -n "$PLAY_STORE_COMPONENT" && echo "Starting $PLAY_STORE_COMPONENT" && adb shell am start -W -n "$PLAY_STORE_COMPONENT"
             sleep 5
 
             echo "Testing the actual GRIXDroid worker against this Android AVD:"

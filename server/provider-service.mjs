@@ -356,18 +356,24 @@ export function createProviderService({ env = process.env, logger = console, ada
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const { server, providers, pool } = createProviderService();
-  const sweepExpiredSessions = () => {
-    void pool.sweepExpired().then((expired) => {
+  let expirySweepInProgress = false;
+  const sweepExpiredSessions = async () => {
+    if (expirySweepInProgress) return;
+    expirySweepInProgress = true;
+    try {
+      const expired = await pool.sweepExpired();
       const stopped = expired.filter((item) => item.stopped !== false).length;
       const failed = expired.length - stopped;
       if (expired.length) console.log('GRIXDroid expiry sweep: ' + stopped + ' stopped, ' + failed + ' cleanup failures.');
-    }).catch((error) => {
+    } catch (error) {
       console.error('GRIXDroid provider expiry sweep failed: ' + (error instanceof Error ? error.message : String(error)));
-    });
+    } finally {
+      expirySweepInProgress = false;
+    }
   };
-  const maintenanceTimer = setInterval(sweepExpiredSessions, 30_000);
+  const maintenanceTimer = setInterval(() => { void sweepExpiredSessions(); }, 30_000);
   maintenanceTimer.unref();
-  sweepExpiredSessions();
+  void sweepExpiredSessions();
   server.listen(PORT, HOST, () => {
     console.log('GRIXDroid provider pool listening on ' + HOST + ':' + PORT + '; configured providers: ' + providers.length);
   });

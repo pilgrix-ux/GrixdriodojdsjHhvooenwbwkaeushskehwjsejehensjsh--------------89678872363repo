@@ -23,11 +23,25 @@ export type InstaBoxPlan = {
   reason: string | null;
 };
 
+export type InstaBoxAppCompatibility = {
+  native: string;
+  note: string;
+  webUrl: string;
+  webLabel: string;
+};
+
 export type InstaBoxFacts = {
   androidVersion: string;
   architecture: string;
   googlePlayServices: boolean;
+  playProtectCertification: string;
   rendering: string;
+  compatibilityNote: string;
+  appCompatibility: {
+    whatsapp: InstaBoxAppCompatibility;
+    tiktok: InstaBoxAppCompatibility;
+    youtube: InstaBoxAppCompatibility;
+  };
   freePlan: { initialRunSeconds: number; idlePauseSeconds: number };
 };
 

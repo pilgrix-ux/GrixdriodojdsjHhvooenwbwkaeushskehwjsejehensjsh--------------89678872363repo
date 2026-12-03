@@ -43,7 +43,7 @@ const ROUTES = [
   // The customer never controls the readiness timeout or failOpen: a slow boot must not stop their machine.
   { method: 'POST', pattern: new RegExp('^/devices/(' + MACHINE + ')/verify$'), upstream: (m) => '/devices/' + m[1] + '/verify', timeoutMs: 58_000,
     body: () => ({ failOpen: true, timeoutMs: 45_000 }) },
-  { method: 'POST', pattern: new RegExp('^/devices/(' + MACHINE + ')/stream
+  { method: 'POST', pattern: new RegExp('^/devices/(' + MACHINE + ')/stream' + String.fromCharCode(36)), upstream: (m) => '/devices/' + m[1] + '/stream', timeoutMs: 55_000,
     body: (input) => ({ viewOnly: input.viewOnly === true, ttlSeconds: 600 }) },
   { method: 'DELETE', pattern: new RegExp('^/devices/(' + MACHINE + ')/stream$'), upstream: (m) => '/devices/' + m[1] + '/stream', timeoutMs: 20_000 },
 ];

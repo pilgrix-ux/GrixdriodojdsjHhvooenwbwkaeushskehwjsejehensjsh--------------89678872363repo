@@ -1252,15 +1252,12 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
 
   async function reload(): Promise<void> {
     if (!authSession) return;
-    const [devices, requests, providerTarget] = await Promise.all([
-      restRequest<CloudDevice[]>('/cloud_devices?select=id,name,profile,android_release,device_model,state,storage_state,storage_bytes,stream_state,created_at&order=created_at.desc'),
-      restRequest<DeviceRequest[]>('/cloud_device_requests?select=id,name,profile,android_version,device_model,status,created_at&order=created_at.desc'),
-      instabox.getManagerTarget().catch((): InstaBoxManagerTarget => ({ canCreate: false, device: null })),
-    ]);
-    instaboxTarget = providerTarget;
-    renderDevices(devices, providerTarget.device);
-    renderRequests(requests);
-    void instabox.reload();
+    // Android Devices now contains one InstaBox phone only. Do not let the
+    // retired worker catalogue/request tables block refresh of that phone.
+    const refreshed = await instabox.reload();
+    if (!refreshed) {
+      throw new Error('The connected Android phone could not be refreshed. Check the InstaBox status below.');
+    }
   }
 
   if (!configured) {
@@ -1337,10 +1334,9 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
 
   get<HTMLButtonElement>('#grix-cloud-refresh').addEventListener('click', async () => {
     try {
-      await loadDeviceOptions();
       await reload();
       window.dispatchEvent(new CustomEvent('grixdroid:workspace-ready'));
-      setNotice('Device information refreshed.', 'success');
+      setNotice('Your connected Android phone was refreshed.', 'success');
     } catch (error) {
       setNotice(userFacingError(error, 'Unable to refresh devices.'), 'error');
     }
@@ -1607,7 +1603,6 @@ export function mountCloudDevicesPanel(app: HTMLElement): void {
       if (restoredSession.expires_at * 1000 - Date.now() < 60_000) {
         if (!(await refreshSession()) || !authSession) throw new Error('Session expired.');
       }
-      await loadDeviceOptions();
       await reload();
       window.dispatchEvent(new CustomEvent('grixdroid:workspace-ready'));
       setNotice('');

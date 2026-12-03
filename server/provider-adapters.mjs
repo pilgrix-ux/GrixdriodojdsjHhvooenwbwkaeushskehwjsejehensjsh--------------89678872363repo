@@ -300,14 +300,38 @@ export class InstaBoxAdapter {
   }
 
   // ---- desktop ----
-  desktop(id, { action = 'status', width, height } = {}) {
+  desktop(id, { action = 'status', width, height, timeoutMs = 10_000 } = {}) {
     return this.call('/v1/machines/' + InstaBoxAdapter.machineId(id) + '/desktop', {
-      method: 'POST', body: { action, ...(action === 'start' ? { width, height } : {}) }, timeoutMs: 60_000,
+      method: 'POST', body: { action, ...(action === 'start' ? { width, height } : {}) }, timeoutMs,
     });
   }
-  desktopStatus(id) { return this.desktop(id, { action: 'status' }); }
+  desktopStatus(id) { return this.desktop(id, { action: 'status', timeoutMs: 10_000 }); }
   desktopStart(id, { width = INSTABOX_ANDROID_FACTS.desktop.width, height = INSTABOX_ANDROID_FACTS.desktop.height } = {}) {
-    return this.desktop(id, { action: 'start', width, height });
+    return this.desktop(id, { action: 'start', width, height, timeoutMs: 35_000 });
+  }
+  /** Start only when needed, then wait for the provider to report a running desktop before minting a view link. */
+  async ensureDesktopRunning(id, { waitMs = 12_000 } = {}) {
+    let status = null;
+    try {
+      status = await this.desktopStatus(id);
+    } catch (error) {
+      if (error?.status !== 404) throw error; // A not-yet-created desktop is started below.
+    }
+    if (status?.running === true) return status;
+
+    status = await this.desktopStart(id);
+    if (status?.running === true) return status;
+
+    const deadline = Date.now() + waitMs;
+    while (Date.now() < deadline) {
+      await this.sleep(1000);
+      status = await this.desktopStatus(id);
+      if (status?.running === true) return status;
+    }
+    const error = new Error('The Android desktop did not report ready after startup. Retry opening the phone.');
+    error.code = 'DESKTOP_NOT_READY';
+    error.status = 504;
+    throw error;
   }
   /** The returned URL is a bearer credential for the desktop. Hand it to the caller once; never store or log it. */
   async desktopStreamUrl(id, { viewOnly = false, ttlSeconds = 600 } = {}) {

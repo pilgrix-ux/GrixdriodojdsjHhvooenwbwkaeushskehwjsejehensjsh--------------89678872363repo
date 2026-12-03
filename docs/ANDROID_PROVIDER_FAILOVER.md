@@ -93,7 +93,8 @@ All routes below require the provider service bearer token:
 
 The host agent can boot Android and verify ADB/storage. It does **not** yet run the GRIXDroid scrcpy-to-WHIP/WebRTC pipeline, expose a browser stream URL, or provide browser touch/keyboard/clipboard/audio control. The existing Nredroid upstream README also says its Cuttlefish-derived WebRTC work is planned. For that reason:
 
-- Nredroid may be provisioned for host/runtime testing, but it remains `provisioning`, not `ready`.
+- The dedicated `/v1/nredroid/devices` route may provision Nredroid for host/runtime testing with browser-stream requirements explicitly disabled, but it remains `provisioning`, not `ready`.
+- Normal `/v1/provision` requests and `/v1/failover` require browser streaming by default, so they will not choose Nredroid until its stream adapter is actually implemented and advertised.
 - The provider service returns `NREDROID_STREAM_ADAPTER_NOT_READY` if anything tries to mark it ready prematurely.
 - The Nredroid `/stream` route returns `NREDROID_STREAM_GATEWAY_NOT_READY`.
 - A health URL by itself is not enough. A future adapter must create and revoke authenticated stream sessions, verify live video, and wire touch/keyboard/audio/clipboard before this gate can be removed.

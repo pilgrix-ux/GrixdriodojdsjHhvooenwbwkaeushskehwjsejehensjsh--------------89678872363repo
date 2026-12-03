@@ -237,6 +237,15 @@ test('provider service provisions Nredroid only when the enrolled host reports h
   assert.equal(list.status, 200);
   assert.deepEqual(await list.json(), { devices: [] });
 
+  const verify = await fetch(base + '/v1/nredroid/devices/' + body.externalId + '/verify', {
+    method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: '{}',
+  });
+  assert.equal(verify.status, 200);
+  const verification = await verify.json();
+  assert.equal(verification.ready, false);
+  assert.ok(verification.failed.includes('streamingHealthy'));
+  assert.equal(nodes[0].node_state, 'provisioning', 'missing stream support must not destroy the running container');
+
   const ready = await call('/v1/readiness', { providerId: 'nredroid', externalId: body.externalId, handshake: {
     bootCompleted: true, adbHealthy: true, storageMounted: true, streamingHealthy: true, androidVersion: '14',
   } });

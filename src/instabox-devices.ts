@@ -37,6 +37,19 @@ function newRequestId(): string {
   return 'web-' + Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+function selectPrimaryDevice(devices: InstaBoxDevice[]): InstaBoxDevice[] {
+  const stateRank = (device: InstaBoxDevice): number => device.verified ? 4
+    : ['running', 'starting', 'provisioning'].includes(device.state) ? 3
+    : device.state === 'paused' ? 2
+    : device.state === 'stopped' ? 1 : 0;
+  const seenAt = (device: InstaBoxDevice): number => Math.max(
+    Date.parse(device.lastSeenAt || '') || 0,
+    Date.parse(device.verifiedAt || '') || 0,
+  );
+  const primary = [...devices].sort((a, b) => stateRank(b) - stateRank(a) || seenAt(b) - seenAt(a))[0];
+  return primary ? [primary] : [];
+}
+
 /** Mounts the InstaBox section. It is a separate list: InstaBox phones are never mixed into the worker queue. */
 export function mountInstaBoxSection(root: HTMLElement, options: Options): InstaBoxSection {
   const client = createInstaBoxClient({ getToken: options.getToken });
@@ -66,8 +79,9 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
   status.setAttribute('role', 'status');
   const list = el('div', 'grix-instabox-list');
   const viewer = el('div', 'grix-instabox-viewer');
-  viewer.hidden = true;
-  root.append(heading, facts, limits, creation, status, list, viewer);
+  viewer.hidden = false;
+  viewer.append(el('div', 'grix-instabox-screen-placeholder', 'Your connected Android screen will appear here when the phone is ready.'));
+  root.append(heading, facts, limits, creation, viewer, status, list);
 
   let plan: InstaBoxPlan | null = null;
   let platformFacts: InstaBoxFacts | null = null;
@@ -117,8 +131,8 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
     streamTimer = null;
     const id = openDeviceId;
     openDeviceId = null;
-    viewer.replaceChildren();
-    viewer.hidden = true;
+    viewer.replaceChildren(el('div', 'grix-instabox-screen-placeholder', 'Your connected Android screen will appear here when the phone is opened.'));
+    viewer.hidden = false;
     // The link is a short-lived credential: it lives only in the iframe and is dropped here.
     if (revoke && id) void client.revokeStream(id).catch(() => undefined);
   }
@@ -219,7 +233,11 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
         if (run !== generation) return;
         devices = devices.map((d) => (d.id === id ? result.device : d));
         renderDevices();
-        if (result.ready) { if (announce || round > 0) notify('The phone passed every check and is ready to open.', 'success'); return; }
+        if (result.ready) {
+          if (announce || round > 0) notify('The phone passed every check and is ready to open.', 'success');
+          if (!openDeviceId) void openPhone(result.device);
+          return;
+        }
         if (result.device.state !== 'provisioning') return;
         await new Promise<void>((resolve) => window.setTimeout(resolve, 3000));
         if (run !== generation) return;
@@ -278,7 +296,7 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
     if (run !== generation) return;
     plan = usage.plan;
     platformFacts = usage.facts;
-    devices = listed.devices;
+    devices = selectPrimaryDevice(listed.devices);
     loaded = true;
     renderFacts();
     renderDevices();
@@ -293,6 +311,9 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
       await refreshDevices();
       if (run !== generation) return;
       setStatus('');
+      if (openDeviceId && !devices.some((device) => device.id === openDeviceId)) stopStream(true);
+      const connectedDevice = devices.find((device) => device.verified);
+      if (connectedDevice && openDeviceId !== connectedDevice.id) void openPhone(connectedDevice);
       for (const device of devices) if (device.state === 'provisioning' && !verifying.has(device.id)) void autoVerify(device.id, false);
     } catch (error) {
       if (run !== generation) return;
@@ -338,7 +359,7 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
     const [usage, listed] = await Promise.all([client.usage(), client.listDevices()]);
     plan = usage.plan;
     platformFacts = usage.facts;
-    devices = listed.devices;
+    devices = selectPrimaryDevice(listed.devices);
     loaded = true;
     root.hidden = false;
     renderFacts();

@@ -47,6 +47,7 @@ async function startInstaBoxService(t, { nodes = [], usage = freeUsage } = {}) {
     calls.push(method + ' ' + path);
     const json = (body, status = 200) => ({ ok: status < 400, status, text: async () => JSON.stringify(body) });
     if (path === '/v1/usage') return json(usage);
+    if (path === '/v1/templates') return json({ templates: [{ id: 'android', name: 'Android 14', default: true, androidVersion: '14' }] });
     if (path === '/v1/machines' && method === 'GET') return json({ machines: [{ id: ID, name: 'phone', state: 'running', envNames: ['TOPSECRET'] }], nextCursor: null });
     if (path === '/v1/machines') return json({ id: 'op1', machineId: ID, state: 'queued' }, 202);
     if (path === '/v1/machines/' + ID) return json({ id: ID, name: 'phone', state: 'running', runtime: { ready: true } });
@@ -86,6 +87,13 @@ test('InstaBox read routes need the service token and expose only sanitized fiel
   assert.equal(JSON.parse(listText).machines[0].id, ID);
   assert.equal((await svc.call('/v1/instabox/machines/' + ID)).status, 200);
   assert.equal((await svc.call('/v1/instabox/machines/not-an-id')).status, 404);
+});
+
+test('InstaBox templates route returns safe template identifiers', async (t) => {
+  const svc = await startInstaBoxService(t);
+  const response = await svc.call('/v1/instabox/templates');
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { templates: [{ id: 'android', name: 'Android 14', default: true, androidVersion: '14' }] });
 });
 
 test('InstaBox provisioning registers a provisioning node (never ready) and refuses when the plan is not free', async (t) => {

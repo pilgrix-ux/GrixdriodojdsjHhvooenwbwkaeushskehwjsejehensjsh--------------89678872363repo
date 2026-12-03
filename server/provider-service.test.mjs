@@ -258,36 +258,14 @@ test('provider service provisions Nredroid only when the enrolled host reports h
 });
 
 
-test('expired provider leases do not consume live provider concurrency slots', async (t) => {
+test('expired provider leases do not block provisioning into a freed concurrency slot', async (t) => {
   const expiredNode = {
     ...readyNode,
     session_expires_at: new Date(Date.now() - 60_000).toISOString(),
   };
-  const registry = {
-    async listProviders() { return [expiredNode]; },
-    async upsertProviderNode() {},
-    async recordUsage() {},
-  };
-  const adapter = {
-    id: 'instabox',
-    kind: 'android-container-vm',
-    interactiveAndroid: true,
-    persistentStorage: true,
-    supportsBrowserStreaming: true,
-    maxSessionSeconds: 7200,
-  };
-  const { server } = createProviderService({
-    env: { ...env, PROVIDER_POOL_CONFIG_JSON: instaConfig },
-    adapters: [adapter],
-    registry,
-    logger: { error() {} },
-  });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  t.after(() => new Promise((resolve) => server.close(resolve)));
-
-  const response = await fetch('http://127.0.0.1:' + server.address().port + '/v1/providers', { headers: auth });
-  assert.equal(response.status, 200);
-  const body = await response.json();
-  assert.equal(body.configured[0].running, 0);
-  assert.equal(body.nodes[0].node_state, 'ready', 'the read-only capacity check must not mutate registry state');
+  const svc = await startInstaBoxService(t, { nodes: [expiredNode] });
+  const response = await svc.call('/v1/instabox/devices', 'POST', { requestId: 'after-expired-lease' });
+  assert.equal(response.status, 202, await response.clone().text());
+  assert.ok(svc.calls.includes('POST /v1/machines'), 'the provider create request should run after the stale slot is released');
+  assert.equal(svc.registry.nodes[0].node_state, 'provisioning');
 });

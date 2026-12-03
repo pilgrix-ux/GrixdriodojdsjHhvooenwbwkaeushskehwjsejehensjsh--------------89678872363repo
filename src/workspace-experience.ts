@@ -150,6 +150,7 @@ export function mountWorkspaceExperience(): void {
   const refresh = toolbar?.querySelector<HTMLButtonElement>('#grix-cloud-refresh');
   // One provider-backed phone is the only device displayed in this workspace.
   const instaboxSection = dashboard.querySelector<HTMLElement>('#grix-instabox-section');
+  const viewer = dashboard.querySelector<HTMLElement>('#grix-cloud-viewer');
 
   const shell = create('div', 'grix-workspace-shell');
   shell.innerHTML = [

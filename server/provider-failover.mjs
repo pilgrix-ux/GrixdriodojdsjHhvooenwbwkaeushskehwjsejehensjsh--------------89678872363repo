@@ -1,5 +1,6 @@
 const DEFAULT_PRIORITY = Object.freeze({
   cuttlefish: 10,
+  nredroid: 15,
   emuly: 20,
   'android-emulator': 30,
   redroid: 40,
@@ -36,6 +37,10 @@ function providerIsUsable(provider, { now, minimumRemainingMs, requiredCapabilit
  * Select a healthy Android runtime provider.
  * This chooses a destination only; it does not migrate Android userdata or
  * create infrastructure. Each provider must be independently enrolled.
+ *
+ * Nredroid must explicitly advertise browser-stream (and any requested
+ * input/audio capabilities) before it can serve a browser session. Its
+ * upstream project documents WebRTC streaming as planned, not shipped.
  */
 export function selectAndroidProvider({
   providers = [],

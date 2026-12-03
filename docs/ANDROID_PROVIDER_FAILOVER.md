@@ -23,7 +23,7 @@ Nredroid/redroid is Android in Linux containers. It can run multiple Android ins
 - Container pause, resume, start, stop and remove operations are exposed through an authenticated agent API. Removing a container deliberately retains its data directory.
 - Provider-service routes are available under `/v1/nredroid/*`, while generic provisioning and failover remain available under `/v1/provision` and `/v1/failover`.
 - The service checks the enrolled host's live Docker/Binder health before allowing Nredroid provisioning.
-- Supabase migration `20261203100000_grixdroid_nredroid_provider.sql` allows `nredroid` in the private provider inventory and usage ledger.
+- Supabase migration `20261203205923_grixdroid_nredroid_provider.sql` allows `nredroid` in the private provider inventory and usage ledger.
 - Nredroid cannot be marked ready until a real browser-streaming adapter exists. The current adapter deliberately reports that capability as unsupported, and both automated readiness and the manual ready transition fail closed. A healthy Android container alone is not a usable browser phone.
 
 ### Host setup
@@ -74,7 +74,7 @@ These quota numbers are operator-configured limits, not live cloud credits. Set 
 
 ### Apply the database migration
 
-Apply `supabase/migrations/20261203100000_grixdroid_nredroid_provider.sql` to the connected Supabase project before enabling Nredroid. Provider registry RPCs remain service-role-only; never expose the service-role key or worker token to the browser.
+Apply `supabase/migrations/20261203205923_grixdroid_nredroid_provider.sql` to the connected Supabase project before enabling Nredroid. Provider registry RPCs remain service-role-only; never expose the service-role key or worker token to the browser.
 
 ### Provider API
 

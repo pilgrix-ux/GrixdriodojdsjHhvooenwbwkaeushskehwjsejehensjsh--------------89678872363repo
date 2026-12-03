@@ -187,8 +187,8 @@ async function listOrGet(id) {
 
 function authorized(request, token = TOKEN) {
   const supplied = String(request.headers.authorization || '').replace(/^Bearer\s+/i, '');
-  const a = Buffer.from(supplied); const b = Buffer.from(TOKEN);
-  return Boolean(TOKEN) && a.length === b.length && timingSafeEqual(a, b);
+  const a = Buffer.from(supplied); const b = Buffer.from(token || '');
+  return Boolean(token) && a.length === b.length && timingSafeEqual(a, b);
 }
 
 async function readJson(request) {

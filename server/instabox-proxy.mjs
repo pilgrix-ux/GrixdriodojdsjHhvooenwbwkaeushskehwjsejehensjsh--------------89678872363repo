@@ -44,6 +44,11 @@ const ROUTES = [
     timeoutMs: 55_000,
     body: () => ({}),
   })),
+  { method: 'POST', pattern: new RegExp('^/devices/(' + MACHINE + ')/input' + String.fromCharCode(36)), upstream: (match) => '/devices/' + match[1] + '/input', timeoutMs: 12_000,
+    body: (input) => ({
+      type: input.type === 'swipe' ? 'swipe' : input.type === 'tap' ? 'tap' : 'invalid',
+      x: input.x, y: input.y, endX: input.endX, endY: input.endY, durationMs: input.durationMs,
+    }) },
   { method: 'POST', pattern: new RegExp('^/devices/(' + MACHINE + ')/launch' + String.fromCharCode(36)), upstream: (match) => '/devices/' + match[1] + '/launch', timeoutMs: 35_000,
     body: (input) => ({ appId: typeof input.appId === 'string' ? input.appId.slice(0, 32) : '' }) },
   // The customer never controls the readiness timeout or failOpen: a slow boot must not stop their machine.

@@ -12,7 +12,7 @@ type Options = {
 export type InstaBoxManagerTarget = { canCreate: boolean; device: InstaBoxDevice | null };
 
 export type InstaBoxSection = {
-  reload: () => Promise<void>;
+  reload: () => Promise<boolean>;
   clear: () => void;
   getManagerTarget: () => Promise<InstaBoxManagerTarget>;
   createFromManager: (requestId: string) => Promise<InstaBoxDevice>;
@@ -302,31 +302,32 @@ export function mountInstaBoxSection(root: HTMLElement, options: Options): Insta
     renderDevices();
   }
 
-  async function reload(): Promise<void> {
+  async function reload(): Promise<boolean> {
     const run = generation;
     root.hidden = false;
-    if (!loaded) setStatus('Loading your Android 14 phones…', 'loading');
+    if (!loaded) setStatus('Loading your connected Android phone…', 'loading');
     refreshButton.disabled = true;
     try {
       await refreshDevices();
-      if (run !== generation) return;
+      if (run !== generation) return false;
       setStatus('');
       if (openDeviceId && !devices.some((device) => device.id === openDeviceId)) stopStream(true);
       const connectedDevice = devices.find((device) => device.verified);
       if (connectedDevice && openDeviceId !== connectedDevice.id) void openPhone(connectedDevice);
       for (const device of devices) if (device.state === 'provisioning' && !verifying.has(device.id)) void autoVerify(device.id, false);
+      return true;
     } catch (error) {
-      if (run !== generation) return;
+      if (run !== generation) return false;
       if (error instanceof InstaBoxApiError && (error.code === 'not_configured' || error.code === 'account_not_allowed')) {
-        // Private feature: accounts that are not allowlisted (or deployments without it) see no InstaBox section at all.
         loaded = false;
         list.replaceChildren();
-        setStatus('');
-        root.hidden = true;
+        setStatus('The connected Android provider is not enabled for this account.', 'error');
+        root.hidden = false;
         createButton.disabled = true;
-        return;
+        return false;
       }
       setStatus(errorText(error) + ' Use Refresh to try again.', 'error');
+      return false;
     } finally {
       if (run === generation) refreshButton.disabled = false;
     }

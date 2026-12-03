@@ -121,7 +121,7 @@ test('expired provisioning nodes are stopped even if the worker never reports re
 });
 
 
-test('pause and resume preserve one absolute session deadline; expired sessions cannot restart', async () => {
+test('pause/resume keep the active deadline, then a later start renews a two-hour window on the same machine', async () => {
   const registry = fakeRegistry();
   let now = Date.now();
   const calls = [];
@@ -145,21 +145,30 @@ test('pause and resume preserve one absolute session deadline; expired sessions 
   assert.equal(registry.nodes[0].session_expires_at, deadline);
   now += 60_000;
   await pool.lifecycle('instabox', 'machine-5', 'resume');
-  assert.equal(registry.nodes[0].session_expires_at, deadline);
+  assert.equal(registry.nodes[0].session_expires_at, deadline, 'a resume during the active window does not extend it');
   assert.equal(registry.nodes[0].node_state, 'provisioning');
 
-  now = Date.parse(deadline);
-  const callsBeforeExpiredRestart = calls.length;
-  await assert.rejects(
-    () => pool.lifecycle('instabox', 'machine-5', 'resume'),
-    { code: 'SESSION_EXPIRED', status: 409 },
-  );
-  await assert.rejects(
-    () => pool.lifecycle('instabox', 'machine-5', 'start'),
-    { code: 'SESSION_EXPIRED', status: 409 },
-  );
-  assert.equal(calls.length, callsBeforeExpiredRestart, 'expired sessions are rejected before calling the provider');
-  assert.equal(registry.nodes[0].session_expires_at, deadline);
+  // The run expires and is stopped, but the provider machine and persistent disk remain registered.
+  now = Date.parse(deadline) + 1;
+  await pool.lifecycle('instabox', 'machine-5', 'stop');
+  assert.equal(registry.nodes[0].node_state, 'stopped');
+  const diskMachineIdBefore = registry.nodes[0].external_id;
+
+  // Starting the existing machine after expiry renews only the runtime window, never provisions a new one.
+  await pool.lifecycle('instabox', 'machine-5', 'start');
+  assert.equal(calls.at(-1)[0], 'start');
+  assert.equal(registry.nodes[0].external_id, diskMachineIdBefore);
+  assert.equal(registry.nodes[0].node_state, 'provisioning');
+  const renewedDeadline = Date.parse(registry.nodes[0].session_expires_at);
+  assert.ok(renewedDeadline >= now + 7200_000 - 1000);
+  assert.ok(renewedDeadline <= now + 7200_000 + 1000);
+
+  // A paused machine opened after the next deadline also resumes on its existing machine and receives a new window.
+  now = renewedDeadline + 1;
+  await pool.lifecycle('instabox', 'machine-5', 'resume');
+  assert.equal(calls.at(-1)[0], 'resume');
+  assert.equal(registry.nodes[0].external_id, diskMachineIdBefore);
+  assert.ok(Date.parse(registry.nodes[0].session_expires_at) > now);
 });
 
 test('the expiry sweeper stops a paused machine without deleting persistent data', async () => {

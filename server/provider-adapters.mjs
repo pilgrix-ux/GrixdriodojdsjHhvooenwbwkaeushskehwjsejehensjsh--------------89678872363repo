@@ -97,10 +97,33 @@ export const INSTABOX_ANDROID_FACTS = Object.freeze({
   androidVersion: '14',
   architecture: 'x86_64',
   googlePlayServices: false,
+  // InstaBox's Redroid image does not include a Play Protect-certified Google system image.
+  playProtectCertification: 'not-provided',
   rendering: 'software',
   containerName: 'instabox-android',
   adbFallbackAddress: '127.0.0.1:5555',
   desktop: Object.freeze({ width: 720, height: 1280 }),
+  appCompatibility: Object.freeze({
+    whatsapp: Object.freeze({
+      native: 'not-guaranteed',
+      note: 'WhatsApp has warned that modified/custom Android environments may be unsupported. This Redroid image is not an OEM-certified handset and does not include Google Play services.',
+      webUrl: 'https://web.whatsapp.com',
+      webLabel: 'WhatsApp Web',
+    }),
+    tiktok: Object.freeze({
+      native: 'architecture-dependent',
+      note: 'The device is x86_64 only. Install only an official build that explicitly includes x86_64 support; ARM-only builds will not run without an ARM translation layer.',
+      webUrl: 'https://www.tiktok.com',
+      webLabel: 'TikTok web',
+    }),
+    youtube: Object.freeze({
+      native: 'limited',
+      note: 'The native app may lack features that depend on Google Play services. The official web player is available in Chrome.',
+      webUrl: 'https://m.youtube.com',
+      webLabel: 'YouTube web',
+    }),
+  }),
+  compatibilityNote: 'Apps requiring Google Play services, Play Integrity/device certification, ARM-only native libraries or hardware graphics may fail or have reduced functionality. Do not spoof certification or device identity.',
   freePlan: Object.freeze({ machines: 1, runningAtOnce: 1, initialRunSeconds: 120 * 60, idlePauseSeconds: 30 * 60 }),
 });
 

@@ -5,11 +5,11 @@ This is a native Android app project intended to run directly on an owner's Andr
 ## Current prototype scope
 
 - Launches on Android 8.0+ and targets Android 14-compatible foreground screen capture.
-- Requests notification permission on Android 13+ so the owner can see the active-session notification and stop control.
+- Requests notification permission on Android 13+ so the owner can see the active-session notification and Stop control.
 - Requests screen sharing through Android's system MediaProjection consent dialog.
 - Starts a foreground service with a persistent notification and a visible **Stop sharing** action.
+- Shows in-app status after the permission prompt, including errors and a live frame counter.
 - Creates a local virtual display and reads screen frames into an in-memory image reader while the owner-approved session is active.
-- Stops capture when Android revokes the projection or the owner taps Stop sharing.
 
 ## Important: not yet a remote worker
 

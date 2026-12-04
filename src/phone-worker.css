@@ -1,0 +1,58 @@
+.grix-phone-worker-card {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  margin: 0 0 1rem;
+  padding: clamp(.9rem, 2vw, 1.3rem);
+  border: 1px solid #e1e7ef;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 8px 26px rgba(22,35,57,.04);
+}
+.grix-phone-worker-head { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; }
+.grix-phone-worker-eyebrow { color:#8792a3; font-size:.58rem; font-weight:850; letter-spacing:.14em; }
+.grix-phone-worker-head h3 { margin:.25rem 0 .35rem; color:#1b273b; font-size:1rem; font-weight:800; letter-spacing:-.025em; }
+.grix-phone-worker-head p { margin:0; color:#7a8698; font-size:.75rem; line-height:1.55; }
+.grix-phone-worker-status { display:inline-flex; flex:0 0 auto; align-items:center; gap:.45rem; padding:.38rem .58rem; border:1px solid #e4e8ef; border-radius:999px; background:#f8fafc; color:#6b7688; font-size:.62rem; font-weight:750; }
+.grix-phone-worker-status i { width:7px; height:7px; border-radius:50%; background:#9aa4b2; }
+.grix-phone-worker-status[data-state="online"] { border-color:#cfe9dc; background:#f0faf4; color:#27764f; }
+.grix-phone-worker-status[data-state="online"] i { background:#30a46c; box-shadow:0 0 0 3px rgba(48,164,108,.12); }
+.grix-phone-worker-status[data-state="pending"] { border-color:#e9dfbf; background:#fffaf0; color:#8b6a21; }
+.grix-phone-worker-status[data-state="pending"] i { background:#d4a43e; }
+.grix-phone-worker-status[data-state="error"] { border-color:#f0d4d4; background:#fff6f6; color:#a23b3b; }
+.grix-phone-worker-status[data-state="error"] i { background:#d35c5c; }
+.grix-phone-worker-actions { display:flex; flex-wrap:wrap; gap:.55rem; }
+.grix-phone-worker-button { min-height:38px; padding:.58rem .85rem; border:1px solid #dfe4ec; border-radius:8px; font-size:.72rem; font-weight:750; cursor:pointer; }
+.grix-phone-worker-button.primary { border-color:#242d40; background:#242d40; color:#fff; }
+.grix-phone-worker-button.danger { background:#fff; color:#a33f3f; border-color:#eedbdb; }
+.grix-phone-worker-button:disabled { opacity:.5; cursor:wait; }
+.grix-phone-worker-pairing { display:flex; flex-wrap:wrap; align-items:center; gap:1rem; padding:.9rem 1rem; border:1px dashed #cdd6e4; border-radius:12px; background:#f8fafc; }
+.grix-phone-worker-pairing > div { display:grid; gap:.2rem; min-width:160px; }
+.grix-phone-worker-pairing > div > span { color:#818da0; font-size:.55rem; font-weight:850; letter-spacing:.13em; }
+.grix-phone-worker-pairing strong { color:#202b40; font-size:1.55rem; letter-spacing:.15em; font-variant-numeric:tabular-nums; }
+.grix-phone-worker-pairing small { color:#8a94a4; font-size:.62rem; }
+.grix-phone-worker-pairing p { flex:1 1 240px; margin:0; color:#68758a; font-size:.72rem; line-height:1.6; }
+.grix-phone-worker-message { padding:.7rem .85rem; border:1px solid #e3e9f0; border-radius:9px; background:#f8fafc; color:#68758a; font-size:.72rem; line-height:1.55; }
+.grix-phone-worker-message[data-kind="success"] { border-color:#d9eade; background:#f5faf6; color:#35724c; }
+.grix-phone-worker-message[data-kind="error"] { border-color:#f0d8d8; background:#fff8f8; color:#9c4444; }
+.grix-phone-worker-device { display:grid; gap:.75rem; min-width:0; }
+.grix-phone-worker-device-info { display:flex; align-items:center; justify-content:space-between; gap:.8rem; }
+.grix-phone-worker-device-info > div { display:grid; gap:.2rem; min-width:0; }
+.grix-phone-worker-device-info strong { overflow:hidden; color:#263249; font-size:.78rem; text-overflow:ellipsis; white-space:nowrap; }
+.grix-phone-worker-device-info span { color:#8792a2; font-size:.65rem; }
+.grix-phone-worker-live { flex:0 0 auto; padding:.3rem .5rem; border:1px solid #e2e7ee; border-radius:999px; background:#f7f8fa; color:#7a8595 !important; font-size:.55rem !important; font-weight:850; letter-spacing:.08em; }
+.grix-phone-worker-live[data-state="online"] { border-color:#d1e9da; background:#f1faf4; color:#318154 !important; }
+.grix-phone-worker-live[data-state="pending"] { border-color:#eadfbe; background:#fffaf0; color:#8b6a21 !important; }
+.grix-phone-worker-screen { position:relative; display:grid; place-items:center; min-height:220px; overflow:hidden; border:1px solid #e1e6ee; border-radius:12px; background:#0e1420; }
+.grix-phone-worker-screen img { display:block; max-width:100%; max-height:72svh; width:auto; height:auto; object-fit:contain; }
+.grix-phone-worker-placeholder { display:grid; justify-items:center; gap:.6rem; padding:2rem 1rem; color:#aab4c4; text-align:center; }
+.grix-phone-worker-placeholder[hidden] { display:none; }
+.grix-phone-worker-placeholder strong { color:#e6ebf3; font-size:.78rem; }
+.grix-phone-worker-placeholder span:last-child { max-width:340px; font-size:.66rem; line-height:1.5; }
+.grix-phone-worker-phone { color:#9eabbd; font-size:2rem; }
+.grix-phone-worker-footnote { margin:0; color:#8b95a3; font-size:.62rem; line-height:1.6; }
+@media (max-width:640px) {
+ .grix-phone-worker-head { flex-direction:column; }
+ .grix-phone-worker-pairing { align-items:flex-start; }
+ .grix-phone-worker-screen { min-height:180px; }
+}

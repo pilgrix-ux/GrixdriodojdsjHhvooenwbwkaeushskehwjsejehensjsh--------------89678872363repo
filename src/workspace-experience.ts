@@ -1,4 +1,5 @@
 import './workspace-experience.css';
+import { mountPhoneWorker } from './phone-worker';
 import type { GrixVirtualPhoneWorkspace } from './grix-virtual-phones';
 import './workspace-polish.css';
 
@@ -31,6 +32,7 @@ type ReadyDevice = {
   name: string;
   state: string;
   stream_state: string;
+  device_model?: string;
 };
 
 const PROJECT_URL = (import.meta.env.VITE_SUPABASE_URL || 'https://olbqxgnhozafcckcoapx.supabase.co').replace(/\/+$/, '');
@@ -234,6 +236,7 @@ export function mountWorkspaceExperience(): void {
 
   dashboard.replaceChildren(shell);
   const connectedDeviceContent = shell.querySelector<HTMLElement>('#grix-connected-device-content');
+  if (connectedDeviceContent) mountPhoneWorker(connectedDeviceContent, accessToken);
   if (instaboxSection && connectedDeviceContent) {
     instaboxSection.classList.add('grix-instabox-primary-device');
     connectedDeviceContent.append(instaboxSection);
@@ -425,8 +428,8 @@ export function mountWorkspaceExperience(): void {
     placeholder.textContent = 'Checking devices…';
     appTarget.append(placeholder);
     try {
-      readyDevices = await api<ReadyDevice[]>('/cloud_devices?select=id,name,state,stream_state&order=created_at.desc');
-      readyDevices = readyDevices.filter((device) => device.state === 'running' && device.stream_state === 'ready');
+      readyDevices = await api<ReadyDevice[]>('/cloud_devices?select=id,name,state,stream_state,device_model&order=created_at.desc');
+      readyDevices = readyDevices.filter((device) => device.state === 'running' && device.stream_state === 'ready' && device.device_model !== 'tecno_spark_30c');
       appTarget.replaceChildren();
       const option = create('option') as HTMLOptionElement;
       option.value = '';

@@ -8,6 +8,7 @@ import { checkNredroidAndroid } from './nredroid-readiness.mjs';
 import { createCustomerRoutes } from './instabox-customer.mjs';
 import { DistributedProviderPool } from './provider-pool.mjs';
 import { ProviderRegistry } from './provider-registry.mjs';
+import { createPhoneWorkerRoutes } from './phone-worker-routes.mjs';
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -284,12 +285,16 @@ export function createProviderService({ env = process.env, logger = console, ada
   }
 
   const handleCustomer = createCustomerRoutes({ pool, instabox, readJson, send, intIn, allowPaidPlan: env.INSTABOX_ALLOW_PAID_PLAN === 'true' });
+  const phoneWorkerRoutes = createPhoneWorkerRoutes({ env, fetchImpl, logger });
 
   const server = createServer(async (request, response) => {
     const url = new URL(request.url || '/', 'http://localhost');
     if (request.method === 'GET' && url.pathname === '/healthz') {
       return send(response, 200, { ok: true, service: 'grixdroid-provider-pool' });
     }
+    // Personal phone endpoints authenticate with the owner's Supabase session or a scoped phone/view token.
+    // They must be handled before the provider-service bearer gate used by internal workers.
+    if (url.pathname.startsWith('/v1/phone/')) return phoneWorkerRoutes.handle(request, url, response);
     if (!authorized(request, token)) return send(response, 401, { error: 'Unauthorized.' });
 
     try {

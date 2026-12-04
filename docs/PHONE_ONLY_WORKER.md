@@ -1,0 +1,30 @@
+# GRIXDroid phone-only worker (prototype)
+
+This is a native Android app project intended to run directly on an owner's Android phone. It does not require a PC, Chromebook, USB ADB host, root access, or a custom ROM.
+
+## Current prototype scope
+
+- Launches on Android 8.0+ and targets Android 14-compatible foreground screen capture.
+- Requests screen sharing through Android's system MediaProjection consent dialog.
+- Starts a foreground service with a persistent notification so the owner can see when capture is active.
+- Stops capture when Android revokes the projection.
+
+## Important: not yet a remote worker
+
+This first milestone is only the on-device capture-permission and lifecycle foundation. It does **not** yet stream frames to Railway, register a device, receive remote touch commands, launch apps remotely, or integrate with the existing USB physical-worker queue. Do not describe it as a remotely controllable device until those features are implemented and tested.
+
+## Build
+
+GitHub Actions builds a debug APK from `android-phone-worker/` and uploads it as the `grixdroid-phone-worker-debug` artifact. Download the artifact from the successful workflow run, extract the APK, and install it on the TECNO. Android may ask you to allow installation from the browser or file manager used to open the APK.
+
+## Owner privacy
+
+- Screen capture requires explicit approval in Android's system dialog each time a capture session is started.
+- A persistent notification indicates active capture.
+- The owner can stop sharing from the notification or Android's system privacy controls.
+- This prototype has no cloud connection and exposes no ADB or network control port.
+- Do not add unattended capture, remote input, or multi-user access without an explicit owner consent flow, authenticated session authorization, visible session state, and a reliable stop/revoke mechanism.
+
+## Device expectations
+
+The TECNO Spark 30C's 4 GB physical RAM is sufficient to test this lightweight app shell, but it is not a guarantee of smooth real-time video encoding. The extra 4 GB RAM expansion is storage-backed and is not equivalent to physical RAM. Keep the phone plugged in and test on Wi-Fi before considering continuous streaming.

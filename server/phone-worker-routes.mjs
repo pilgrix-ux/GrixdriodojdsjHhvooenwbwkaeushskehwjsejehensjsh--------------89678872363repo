@@ -108,6 +108,7 @@ export function createPhoneWorkerRoutes({ env = process.env, fetchImpl = fetch, 
   const frames = new Map();
   const heartbeats = new Map();
   const frameWrites = new Map();
+  const revokedDevices = new Set();
 
   function requireBackend() {
     if (!supabaseUrl || !apiKey || !serviceRoleJwt || signingSecret.length < 32) {
@@ -275,6 +276,7 @@ export function createPhoneWorkerRoutes({ env = process.env, fetchImpl = fetch, 
         if (!/^[0-9a-f-]{36}$/i.test(deviceId)) throw fail('The selected phone ID is invalid.');
         const result = await rpc('grixdroid_revoke_phone_worker', { p_device_id: deviceId, p_user_id: user.id });
         if (result !== true) throw fail('That phone could not be unpaired.', 404, 'PHONE_NOT_FOUND');
+        revokedDevices.add(deviceId);
         frames.delete(deviceId);
         heartbeats.delete(deviceId);
         frameWrites.delete(deviceId);
@@ -286,6 +288,7 @@ export function createPhoneWorkerRoutes({ env = process.env, fetchImpl = fetch, 
         const token = bearer(request);
         const claims = verifyToken(signingSecret, token, 'phone-publish');
         if (!claims) throw fail('The phone pairing has expired. Pair this phone again from the Grixdroid site.', 401, 'PHONE_TOKEN_INVALID');
+        if (revokedDevices.has(claims.sub)) throw fail('This phone was unpaired. Generate a new code to connect it again.', 401, 'PHONE_SESSION_REVOKED');
         const contentType = String(request.headers['content-type'] || '').toLowerCase();
         if (!contentType.startsWith('image/jpeg')) throw fail('The phone must upload a JPEG screen frame.', 415, 'FRAME_TYPE_INVALID');
         const frame = await readBuffer(request, MAX_FRAME_BYTES);

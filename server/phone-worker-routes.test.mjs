@@ -67,6 +67,7 @@ function supabaseMock() {
     if (rpcName === 'grixdroid_list_phone_workers_for_user') {
       return new Response(JSON.stringify([device]), { status: 200 });
     }
+    if (rpcName === 'grixdroid_revoke_phone_worker') return new Response('true', { status: 200 });
     if (rpcName === 'grixdroid_heartbeat_phone_worker') {
       assert.equal(body.p_token_hash, phoneTokenHash);
       return new Response('true', { status: 200 });
@@ -141,6 +142,25 @@ test('paired phone uploads a JPEG and only its owner can request a scoped viewer
   assert.equal(snapshot.status, 200);
   assert.equal(snapshot.headers.get('content-type'), 'image/jpeg');
   assert.deepEqual(new Uint8Array(await snapshot.arrayBuffer()), jpeg);
+
+  const unpair = await fetch(service.base + '/v1/phone/unpair', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer test-user-session', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ deviceId }),
+  });
+  assert.equal(unpair.status, 200);
+
+  const blockedUpload = await fetch(service.base + '/v1/phone/frames', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + paired.token, 'Content-Type': 'image/jpeg' },
+    body: jpeg,
+  });
+  assert.equal(blockedUpload.status, 401);
+
+  const emptySnapshot = await fetch(service.base + '/v1/phone/snapshot?deviceId=' + deviceId, {
+    headers: { Authorization: 'Bearer ' + viewerPayload.token },
+  });
+  assert.equal(emptySnapshot.status, 204);
 });
 
 test('phone worker endpoints reject unauthenticated access and restrict origins', async (t) => {

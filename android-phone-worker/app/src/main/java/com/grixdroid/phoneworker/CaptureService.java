@@ -264,7 +264,7 @@ public final class CaptureService extends Service {
                 output.write(jpeg);
             }
             int status = connection.getResponseCode();
-            if (status == HttpURLConnection.HTTP_NO_CONTENT || status == HttpURLConnection.HTTP_TOO_MANY_REQUESTS) {
+            if (status == HttpURLConnection.HTTP_NO_CONTENT || status == 429) {
                 if (status == HttpURLConnection.HTTP_NO_CONTENT) {
                     framesSent++;
                     if (framesSent == 1 || framesSent % 4 == 0) {

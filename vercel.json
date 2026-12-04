@@ -8,7 +8,8 @@
   ],
   "git": {
     "deploymentEnabled": {
-      "ui/grix-device-studio": false
+      "ui/grix-device-studio": false,
+      "main": false
     }
   },
   "functions": {

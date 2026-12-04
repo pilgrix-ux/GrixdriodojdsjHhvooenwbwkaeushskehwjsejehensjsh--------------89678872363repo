@@ -6,12 +6,13 @@ This is a native Android app project intended to run directly on an owner's Andr
 
 - Launches on Android 8.0+ and targets Android 14-compatible foreground screen capture.
 - Requests screen sharing through Android's system MediaProjection consent dialog.
-- Starts a foreground service with a persistent notification so the owner can see when capture is active.
-- Stops capture when Android revokes the projection.
+- Starts a foreground service with a persistent notification and a visible **Stop sharing** action.
+- Creates a local virtual display and reads screen frames into an in-memory image reader while the owner-approved session is active.
+- Stops capture when Android revokes the projection or the owner taps Stop sharing.
 
 ## Important: not yet a remote worker
 
-This first milestone is only the on-device capture-permission and lifecycle foundation. It does **not** yet stream frames to Railway, register a device, receive remote touch commands, launch apps remotely, or integrate with the existing USB physical-worker queue. Do not describe it as a remotely controllable device until those features are implemented and tested.
+This milestone validates the on-device screen-capture path only. It does **not** save or transmit frames to Railway, register a device, receive remote touch commands, launch apps remotely, or integrate with the existing USB physical-worker queue. Do not describe it as a remotely controllable device until those features are implemented and tested.
 
 ## Build
 
@@ -20,8 +21,9 @@ GitHub Actions builds a debug APK from `android-phone-worker/` and uploads it as
 ## Owner privacy
 
 - Screen capture requires explicit approval in Android's system dialog each time a capture session is started.
-- A persistent notification indicates active capture.
-- The owner can stop sharing from the notification or Android's system privacy controls.
+- A persistent notification indicates active capture and includes a Stop sharing action.
+- The owner can also revoke screen capture using Android's system privacy controls.
+- Captured frames are read locally and immediately closed; this prototype does not store or transmit them.
 - This prototype has no cloud connection and exposes no ADB or network control port.
 - Do not add unattended capture, remote input, or multi-user access without an explicit owner consent flow, authenticated session authorization, visible session state, and a reliable stop/revoke mechanism.
 

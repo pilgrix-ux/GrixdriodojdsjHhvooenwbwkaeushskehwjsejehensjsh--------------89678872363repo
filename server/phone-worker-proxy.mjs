@@ -127,7 +127,9 @@ export function createPhoneWorkerProxy({ env = process.env, fetchImpl = globalTh
       }
 
       const token = bearer(req);
-      await validateUser(token);
+      // Screen snapshots use a short-lived, owner/device-scoped phone-view token minted by Railway,
+      // not the user's Supabase access token. The backend validates its signature, scope and expiry.
+      if (path !== '/v1/phone/snapshot') await validateUser(token);
       let body;
       if (req.method === 'POST') {
         const input = await readJsonBody(req);

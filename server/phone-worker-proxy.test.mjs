@@ -62,3 +62,30 @@ test('phone workspace proxy blocks cross-origin and unapproved routes', async (t
   });
   assert.equal(unapproved.status, 404);
 });
+
+test('screen snapshot uses the short-lived viewer token and returns the JPEG without a Supabase user lookup', async (t) => {
+  const calls = [];
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+  const service = await startProxy(async (url, init = {}) => {
+    const parsed = new URL(String(url));
+    calls.push({ path: parsed.pathname, init });
+    if (parsed.pathname === '/auth/v1/user') {
+      return new Response(JSON.stringify({ id: userId }), { status: 200 });
+    }
+    if (parsed.pathname === '/v1/phone/snapshot') {
+      assert.equal(init.headers.authorization, 'Bearer short-lived-phone-view-token');
+      return new Response(jpeg, { status: 200, headers: { 'content-type': 'image/jpeg', 'x-frame-timestamp': String(Date.now()) } });
+    }
+    return new Response('{}', { status: 200 });
+  });
+  t.after(service.close);
+
+  const response = await fetch(service.base + '/api/phone-worker/v1/phone/snapshot?deviceId=12345678-1234-4234-8234-123456789012&t=123', {
+    headers: { Authorization: 'Bearer short-lived-phone-view-token', Origin: service.base },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'image/jpeg');
+  assert.deepEqual(new Uint8Array(await response.arrayBuffer()), jpeg);
+  assert.equal(calls.some((call) => call.path === '/auth/v1/user'), false);
+  assert.equal(calls.filter((call) => call.path === '/v1/phone/snapshot').length, 1);
+});

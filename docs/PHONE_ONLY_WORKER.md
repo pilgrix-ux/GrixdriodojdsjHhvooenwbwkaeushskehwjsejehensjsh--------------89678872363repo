@@ -5,6 +5,7 @@ This is a native Android app project intended to run directly on an owner's Andr
 ## Current prototype scope
 
 - Launches on Android 8.0+ and targets Android 14-compatible foreground screen capture.
+- Requests notification permission on Android 13+ so the owner can see the active-session notification and stop control.
 - Requests screen sharing through Android's system MediaProjection consent dialog.
 - Starts a foreground service with a persistent notification and a visible **Stop sharing** action.
 - Creates a local virtual display and reads screen frames into an in-memory image reader while the owner-approved session is active.
@@ -21,6 +22,7 @@ GitHub Actions builds a debug APK from `android-phone-worker/` and uploads it as
 ## Owner privacy
 
 - Screen capture requires explicit approval in Android's system dialog each time a capture session is started.
+- On Android 13+, the app requests notification permission before opening the screen-sharing dialog. It will not start capture when notification permission is denied.
 - A persistent notification indicates active capture and includes a Stop sharing action.
 - The owner can also revoke screen capture using Android's system privacy controls.
 - Captured frames are read locally and immediately closed; this prototype does not store or transmit them.

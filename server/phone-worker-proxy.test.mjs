@@ -89,3 +89,29 @@ test('screen snapshot uses the short-lived viewer token and returns the JPEG wit
   assert.equal(calls.some((call) => call.path === '/auth/v1/user'), false);
   assert.equal(calls.filter((call) => call.path === '/v1/phone/snapshot').length, 1);
 });
+
+
+test('phone proxy ignores unused pairing query parameters without forwarding them upstream', async (t) => {
+  const calls = [];
+  const service = await startProxy(async (url, init = {}) => {
+    const parsed = new URL(String(url));
+    calls.push({ url: parsed.toString(), init });
+    if (parsed.pathname === '/auth/v1/user') return new Response(JSON.stringify({ id: userId }), { status: 200 });
+    if (parsed.pathname === '/v1/phone/pairings') {
+      return new Response(JSON.stringify({ code: '87654321', expiresAt: new Date(Date.now() + 300000).toISOString() }), { status: 200 });
+    }
+    return new Response('{}', { status: 200 });
+  });
+  t.after(service.close);
+
+  const response = await fetch(service.base + '/api/phone-worker/v1/phone/pairings?endpoint=pairings&route=phone', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer user-session-token', Origin: service.base },
+    body: '{}',
+  });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).code, '87654321');
+  const upstream = calls.find((call) => new URL(call.url).pathname === '/v1/phone/pairings');
+  assert.ok(upstream);
+  assert.equal(upstream.url, 'https://provider.example/v1/phone/pairings');
+});

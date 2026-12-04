@@ -122,9 +122,10 @@ export function createPhoneWorkerProxy({ env = process.env, fetchImpl = globalTh
         if (!/^[0-9a-f-]{36}$/i.test(deviceId) || [...url.searchParams.keys()].some((key) => key !== 'deviceId' && key !== 't')) {
           throw new ProxyError(400, 'invalid_device_id', 'A valid device ID is required.');
         }
-      } else if (url.search) {
-        throw new ProxyError(400, 'unexpected_query', 'Unexpected query parameters.');
       }
+      // Pairing, device-list and device-action endpoints do not consume query parameters.
+      // Ignore them rather than rejecting valid routed requests. The upstream URL below is
+      // built from the allowlisted path only, so caller-supplied query values are never forwarded.
 
       const token = bearer(req);
       // Screen snapshots use a short-lived, owner/device-scoped phone-view token minted by Railway,

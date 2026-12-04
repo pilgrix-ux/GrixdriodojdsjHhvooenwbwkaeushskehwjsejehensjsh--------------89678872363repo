@@ -37,7 +37,7 @@ function verifyToken(secret, value, expectedScope) {
     const claims = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
     if (!claims || claims.scope !== expectedScope || !claims.sub || !claims.uid ||
         !Number.isInteger(claims.exp) || claims.exp <= Math.floor(Date.now() / 1000)) return null;
-    if (expectedScope === 'phone-publish' && !claims.sid) return null;
+    if (expectedScope === 'phone-publish' && (!claims.sid || typeof claims.tokenHash !== 'string' || !/^[0-9a-f]{64}$/.test(claims.tokenHash))) return null;
     return claims;
   } catch {
     return null;
@@ -220,6 +220,7 @@ export function createPhoneWorkerRoutes({ env = process.env, fetchImpl = fetch, 
           sub: row.device_id,
           sid: row.session_id,
           uid: row.user_id,
+          tokenHash: sha256(phoneToken),
           iat: now,
           exp: now + PHONE_TOKEN_SECONDS,
         });
@@ -303,7 +304,7 @@ export function createPhoneWorkerRoutes({ env = process.env, fetchImpl = fetch, 
         const lastHeartbeat = heartbeats.get(claims.sub) || 0;
         if (now - lastHeartbeat >= SESSION_RENEW_MS) {
           const active = await rpc('grixdroid_heartbeat_phone_worker', {
-            p_token_hash: sha256(token),
+            p_token_hash: claims.tokenHash,
             p_stream_state: 'ready',
           });
           if (active !== true) throw fail('This phone session was revoked. Pair the phone again.', 401, 'PHONE_SESSION_REVOKED');

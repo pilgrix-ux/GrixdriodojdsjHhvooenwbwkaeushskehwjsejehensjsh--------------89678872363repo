@@ -18,8 +18,7 @@ type PhoneDevicesResponse = { devices?: PhoneDevice[] };
 type PairingResponse = { code: string; expiresAt: string; expiresInSeconds: number };
 type ViewerTokenResponse = { token: string; expiresAt: string };
 
-const PHONE_API = (import.meta.env.VITE_GRIXDROID_PHONE_API_URL ||
-  'https://grixdriodojdsjhhvooenwbwkaeushsk-production.up.railway.app').replace(/\/+$/, '');
+const PHONE_API = '/api/phone-worker';
 
 function element<K extends keyof HTMLElementTagNameMap>(
   tag: K,

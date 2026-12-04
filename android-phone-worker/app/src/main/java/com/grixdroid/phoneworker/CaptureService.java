@@ -45,7 +45,7 @@ public final class CaptureService extends Service {
 
     private static final String CHANNEL = "grixdroid_capture";
     private static final int NOTIFICATION_ID = 1;
-    private static final String PHONE_API = "https://grixdriodojdsjhhvooenwbwkaeushsk-production.up.railway.app";
+    private static final String PHONE_API = "https://grixdriodojdsjhhvooenwbwkaeushskehwjsejehensjsh-production.up.railway.app";
     private static final String PREFS = "grixdroid_phone_worker";
     private static final int MAX_CAPTURE_EDGE = 1080;
     private static final int JPEG_QUALITY = 58;

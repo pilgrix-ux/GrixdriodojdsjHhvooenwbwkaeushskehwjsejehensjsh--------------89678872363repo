@@ -33,7 +33,7 @@ import java.nio.charset.StandardCharsets;
 public final class MainActivity extends Activity {
     private static final int CAPTURE_REQUEST = 4101;
     private static final int NOTIFICATIONS_REQUEST = 4102;
-    private static final String PHONE_API = "https://grixdriodojdsjhhvooenwbwkaeushsk-production.up.railway.app";
+    private static final String PHONE_API = "https://grixdriodojdsjhhvooenwbwkaeushskehwjsejehensjsh-production.up.railway.app";
     private static final String PREFS = "grixdroid_phone_worker";
 
     private MediaProjectionManager projectionManager;

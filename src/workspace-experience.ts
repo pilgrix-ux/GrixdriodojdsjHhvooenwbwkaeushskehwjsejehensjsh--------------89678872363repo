@@ -35,7 +35,31 @@ type ReadyDevice = {
   device_model?: string;
 };
 
-const PROJECT_URL = (import.meta.env.VITE_SUPABASE_URL || 'https://olbqxgnhozafcckcoapx.supabase.co').replace(/\/+$/, '');
+const DEFAULT_SUPABASE_PROJECT_REF = 'olbqxgnhozafcckcoapx';
+const DEFAULT_SUPABASE_URL = 'https://olbqxgnhozafcckcoapx.supabase.co';
+
+function normalizeSupabaseUrl(value: string): string {
+  const cleaned = value.trim().replace(/^["']|["']$/g, '').replace(/\/+$/, '');
+  if (!cleaned) return DEFAULT_SUPABASE_URL;
+  const candidate = /^[a-z][a-z\d+.-]*:\/\//i.test(cleaned)
+    ? cleaned
+    : /^[a-z0-9]{20}$/i.test(cleaned)
+      ? 'https://' + cleaned + '.supabase.co'
+      : 'https://' + cleaned;
+  try {
+    const parsed = new URL(candidate);
+    if (!parsed.hostname || (parsed.protocol !== 'https:' &&
+        !(parsed.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(parsed.hostname)))) {
+      return DEFAULT_SUPABASE_URL;
+    }
+    if (parsed.hostname.toLowerCase() === DEFAULT_SUPABASE_PROJECT_REF) return DEFAULT_SUPABASE_URL;
+    return parsed.origin;
+  } catch {
+    return DEFAULT_SUPABASE_URL;
+  }
+}
+
+const PROJECT_URL = normalizeSupabaseUrl(import.meta.env.VITE_SUPABASE_URL || '');
 const PUBLISHABLE_KEY = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_2SBpc33fTryZKwaSc6pl2w_yDZBJ22U').trim();
 const SESSION_KEY = 'grixdroid.auth.session.v1';
 const APP_GROUPS_KEY = 'grixdroid.app-groups.v1';

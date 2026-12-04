@@ -1,34 +1,28 @@
-# GRIXDroid phone-only worker (prototype)
+# GRIXDroid phone-only worker
 
-This is a native Android app project intended to run directly on an owner's Android phone. It does not require a PC, Chromebook, USB ADB host, root access, or a custom ROM.
+This document used to describe the screen-capture-only prototype. The current implementation has since been extended to pair an Android phone with its owner's GRIXDroid account and send a view-only screen preview to the workspace.
 
-## Current prototype scope
+For the current setup, pairing steps, preview behavior, security model, and known limitations, use [PERSONAL_PHONE_WORKER.md](PERSONAL_PHONE_WORKER.md).
 
-- Launches on Android 8.0+ and targets Android 14-compatible foreground screen capture.
-- Requests notification permission on Android 13+ so the owner can see the active-session notification and Stop control.
-- Requests screen sharing through Android's system MediaProjection consent dialog.
-- Starts a foreground service with a persistent notification and a visible **Stop sharing** action.
-- Shows in-app status after the permission prompt, including errors and a live frame counter.
-- Creates a local virtual display and reads screen frames into an in-memory image reader while the owner-approved session is active.
+## Current implementation
 
-## Important: not yet a remote worker
+- Native Android app for Android 8.0+ with a foreground MediaProjection capture service.
+- Explicit Android system consent is required each time screen sharing starts.
+- One-time eight-digit pairing code, valid for five minutes.
+- Phone upload credential and pairing code are stored as hashes in the private Supabase schema.
+- Screen frames are JPEG-compressed and sent over HTTPS to the Railway provider service.
+- The signed-in owner views the latest frame through a short-lived device-scoped viewer token and the website's same-origin API route.
+- Unpairing revokes the phone's stored credential and ends its cloud session.
+- A visible Android notification and in-app Stop button end screen capture.
 
-This milestone validates the on-device screen-capture path only. It does **not** save or transmit frames to Railway, register a device, receive remote touch commands, launch apps remotely, or integrate with the existing USB physical-worker queue. Do not describe it as a remotely controllable device until those features are implemented and tested.
+## Limits to keep clear
+
+- This release is a screen preview, not remote control. It does not send taps, swipes, key presses, or commands to the phone.
+- The website refreshes JPEG frames at about two frames per second. This is not WebRTC video.
+- The latest frame is held in the Railway process memory and is not durable storage.
+- Screen sharing is never silent or unattended: the phone owner must approve the Android screen-capture prompt and can stop sharing at any time.
+- A real handset test is required before describing a particular phone model or Android build as verified.
 
 ## Build
 
-GitHub Actions builds a debug APK from `android-phone-worker/` and uploads it as the `grixdroid-phone-worker-debug` artifact. Download the artifact from the successful workflow run, extract the APK, and install it on the TECNO. Android may ask you to allow installation from the browser or file manager used to open the APK.
-
-## Owner privacy
-
-- Screen capture requires explicit approval in Android's system dialog each time a capture session is started.
-- On Android 13+, the app requests notification permission before opening the screen-sharing dialog. It will not start capture when notification permission is denied.
-- A persistent notification indicates active capture and includes a Stop sharing action.
-- The owner can also revoke screen capture using Android's system privacy controls.
-- Captured frames are read locally and immediately closed; this prototype does not store or transmit them.
-- This prototype has no cloud connection and exposes no ADB or network control port.
-- Do not add unattended capture, remote input, or multi-user access without an explicit owner consent flow, authenticated session authorization, visible session state, and a reliable stop/revoke mechanism.
-
-## Device expectations
-
-The TECNO Spark 30C's 4 GB physical RAM is sufficient to test this lightweight app shell, but it is not a guarantee of smooth real-time video encoding. The extra 4 GB RAM expansion is storage-backed and is not equivalent to physical RAM. Keep the phone plugged in and test on Wi-Fi before considering continuous streaming.
+GitHub Actions builds a debug APK from `android-phone-worker/` and uploads it as `grixdroid-phone-worker-debug`. Install the APK on the phone, then follow the steps in [PERSONAL_PHONE_WORKER.md](PERSONAL_PHONE_WORKER.md).

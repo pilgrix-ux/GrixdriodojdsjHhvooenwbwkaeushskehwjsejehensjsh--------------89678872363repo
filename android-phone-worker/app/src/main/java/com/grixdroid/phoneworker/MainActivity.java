@@ -10,7 +10,6 @@ import android.content.pm.PackageManager;
 import android.media.projection.MediaProjectionManager;
 import android.os.Build;
 import android.os.Bundle;
-import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -178,14 +177,15 @@ public final class MainActivity extends Activity {
         if (statusView != null) statusView.setText("Status: " + message);
         boolean running = message.startsWith("Capture running") ||
             message.startsWith("Capturing locally");
-        boolean failedOrStopped = message.startsWith("ERROR") ||
+        boolean finished = message.startsWith("ERROR") ||
             message.startsWith("Screen sharing stopped") ||
             message.startsWith("Screen sharing was cancelled") ||
             message.startsWith("Screen capture was stopped");
-        if (startButton != null && (running || failedOrStopped)) {
-            startButton.setEnabled(true);
+        if (startButton != null) {
+            if (running) startButton.setEnabled(false);
+            else if (finished) startButton.setEnabled(true);
         }
-        if (stopButton != null && (failedOrStopped || running)) {
+        if (stopButton != null && (finished || running)) {
             stopButton.setEnabled(running);
         }
     }

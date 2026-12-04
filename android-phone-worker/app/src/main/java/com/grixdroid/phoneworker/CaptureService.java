@@ -1,5 +1,6 @@
 package com.grixdroid.phoneworker;
 
+import android.app.Activity;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -36,6 +37,7 @@ public final class CaptureService extends Service {
     private ImageReader imageReader;
     private int framesReceived;
     private boolean captureStarted;
+    private boolean startupFailed;
 
     private final MediaProjection.Callback projectionCallback = new MediaProjection.Callback() {
         @Override public void onStop() {
@@ -91,7 +93,7 @@ public final class CaptureService extends Service {
                 resultData = intent.getParcelableExtra(EXTRA_RESULT_DATA);
             }
             int resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, -1);
-            if (resultData == null || resultCode != RESULT_OK) {
+            if (resultData == null || resultCode != Activity.RESULT_OK) {
                 throw new IllegalArgumentException("The screen-sharing permission response was incomplete.");
             }
 
@@ -156,6 +158,7 @@ public final class CaptureService extends Service {
             updateNotification("Screen capture is active. Waiting for first frame…");
             sendStatus("Capture running. Waiting for the first screen frame…");
         } catch (RuntimeException error) {
+            startupFailed = true;
             String detail = error.getMessage();
             if (detail == null || detail.trim().isEmpty()) {
                 detail = error.getClass().getSimpleName();
@@ -180,8 +183,8 @@ public final class CaptureService extends Service {
         return new Notification.Builder(this, CHANNEL)
             .setContentTitle("GRIXDroid screen sharing")
             .setContentText(message)
-            .setSmallIcon(android.R.drawable.ic_menu_view)
             .setOngoing(true)
+            .setSmallIcon(android.R.drawable.ic_menu_view)
             .addAction(new Notification.Action.Builder(
                 android.R.drawable.ic_media_pause,
                 "Stop sharing",
@@ -203,6 +206,7 @@ public final class CaptureService extends Service {
     }
 
     @Override public void onDestroy() {
+        if (!startupFailed) sendStatus("Screen sharing stopped.");
         if (imageReader != null) {
             imageReader.setOnImageAvailableListener(null, null);
         }

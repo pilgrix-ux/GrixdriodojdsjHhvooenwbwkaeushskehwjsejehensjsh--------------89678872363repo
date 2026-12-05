@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="grixdroid_remote_control_description">Allows GRIXDroid to perform taps, swipes, Back, Home and Recent actions that you initiate from your own signed-in GRIXDroid viewer. It does not read screen text or inspect app content. You can disable this service in Android Accessibility settings at any time.</string>
+</resources>

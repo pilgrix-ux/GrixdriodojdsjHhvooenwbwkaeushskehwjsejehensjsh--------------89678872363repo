@@ -109,6 +109,9 @@ export function createPhoneWorkerRoutes({ env = process.env, fetchImpl = fetch, 
   const heartbeats = new Map();
   const frameWrites = new Map();
   const revokedDevices = new Set();
+  const pendingActions = new Map();
+  const MAX_PENDING_ACTIONS = 24;
+  const ACTION_TTL_MS = 10_000;
 
   function requireBackend() {
     if (!supabaseUrl || !apiKey || !serviceRoleJwt || signingSecret.length < 32) {
@@ -267,6 +270,55 @@ export function createPhoneWorkerRoutes({ env = process.env, fetchImpl = fetch, 
         return true;
       }
 
+      if (request.method === 'POST' && url.pathname === '/v1/phone/actions') {
+        const claims = verifyToken(signingSecret, bearer(request), 'phone-view');
+        if (!claims) throw fail('The screen-control permission expired. Reconnect the phone viewer.', 401, 'VIEW_TOKEN_EXPIRED');
+        const body = await readBuffer(request, 8 * 1024);
+        let input;
+        try { input = JSON.parse(body.toString('utf8')); } catch { throw fail('A valid phone action is required.'); }
+        const devices = await rpc('grixdroid_list_phone_workers_for_user', { p_user_id: claims.uid });
+        const owned = (Array.isArray(devices) ? devices : []).some((item) =>
+          item.device_id === claims.sub && item.session_state === 'connected' &&
+          item.expires_at && Date.parse(item.expires_at) > Date.now()
+        );
+        if (!owned) throw fail('This phone is no longer connected to your account.', 409, 'PHONE_OFFLINE');
+        const type = String(input?.type || '');
+        let action;
+        if (type === 'tap') {
+          const x = Number(input.x); const y = Number(input.y);
+          if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1) throw fail('Tap coordinates must be between 0 and 1.');
+          action = { type, x, y };
+        } else if (type === 'swipe') {
+          const values = ['x1', 'y1', 'x2', 'y2'].map((key) => Number(input[key]));
+          if (values.some((value) => !Number.isFinite(value) || value < 0 || value > 1)) throw fail('Swipe coordinates must be between 0 and 1.');
+          action = { type, x1: values[0], y1: values[1], x2: values[2], y2: values[3], durationMs: Math.min(1200, Math.max(100, Math.floor(Number(input.durationMs) || 300))) };
+        } else if (type === 'key' && ['BACK', 'HOME', 'RECENTS'].includes(String(input.key || ''))) {
+          action = { type, key: String(input.key) };
+        } else {
+          throw fail('Only tap, swipe, Back, Home and Recent actions are supported.', 400, 'ACTION_NOT_ALLOWED');
+        }
+        const now = Date.now();
+        const queue = (pendingActions.get(claims.sub) || []).filter((item) => item.expiresAt > now);
+        if (queue.length >= MAX_PENDING_ACTIONS) throw fail('The phone is receiving too many actions. Try again.', 429, 'ACTION_QUEUE_FULL');
+        const command = { id: randomBytes(12).toString('hex'), ...action, expiresAt: now + ACTION_TTL_MS };
+        queue.push(command);
+        pendingActions.set(claims.sub, queue);
+        json(response, 202, { queued: true, commandId: command.id }, cors);
+        return true;
+      }
+
+      if (request.method === 'GET' && url.pathname === '/v1/phone/commands') {
+        const claims = verifyToken(signingSecret, bearer(request), 'phone-publish');
+        if (!claims) throw fail('This phone pairing is no longer valid.', 401, 'PHONE_TOKEN_INVALID');
+        if (revokedDevices.has(claims.sub)) throw fail('This phone was unpaired.', 401, 'PHONE_SESSION_REVOKED');
+        const now = Date.now();
+        const queue = (pendingActions.get(claims.sub) || []).filter((item) => item.expiresAt > now);
+        const batch = queue.splice(0, 8);
+        pendingActions.set(claims.sub, queue);
+        json(response, 200, { commands: batch.map(({ expiresAt, ...item }) => item) }, cors);
+        return true;
+      }
+
       if (request.method === 'POST' && url.pathname === '/v1/phone/unpair') {
         const user = await authenticatedUser(request);
         const body = await readBuffer(request, 16 * 1024);
@@ -280,6 +332,7 @@ export function createPhoneWorkerRoutes({ env = process.env, fetchImpl = fetch, 
         frames.delete(deviceId);
         heartbeats.delete(deviceId);
         frameWrites.delete(deviceId);
+        pendingActions.delete(deviceId);
         json(response, 200, { unpaired: true }, cors);
         return true;
       }

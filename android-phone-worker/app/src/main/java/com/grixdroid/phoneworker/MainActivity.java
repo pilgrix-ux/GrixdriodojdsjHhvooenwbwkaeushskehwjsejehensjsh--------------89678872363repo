@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
@@ -11,6 +12,7 @@ import android.content.pm.PackageManager;
 import android.media.projection.MediaProjectionManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.view.ViewGroup;
@@ -43,6 +45,8 @@ public final class MainActivity extends Activity {
     private Button pairButton;
     private Button startButton;
     private Button stopButton;
+    private Button remoteControlButton;
+    private TextView remoteControlStatus;
     private boolean receiverRegistered;
 
     private final BroadcastReceiver statusReceiver = new BroadcastReceiver() {
@@ -127,12 +131,47 @@ public final class MainActivity extends Activity {
         layout.addView(captureTitle, captureHeadingParams);
 
         TextView captureHelp = new TextView(this);
-        captureHelp.setText("After pairing, tap Start screen sharing and approve Android's system screen-capture prompt. Your screen preview then appears on the Grixdroid website. No remote taps or swipes are enabled.");
+        captureHelp.setText("After pairing, tap Start screen sharing and approve Android's system screen-capture prompt. Your real screen will appear on the Grixdroid website.");
         captureHelp.setTextSize(14);
         captureHelp.setTextColor(0xff68758a);
         LinearLayout.LayoutParams captureHelpParams = new LinearLayout.LayoutParams(-1, -2);
         captureHelpParams.topMargin = dp(8);
         layout.addView(captureHelp, captureHelpParams);
+
+        TextView controlTitle = new TextView(this);
+        controlTitle.setText("3. Allow remote touch control");
+        controlTitle.setTextSize(18);
+        controlTitle.setTextColor(0xff202b40);
+        LinearLayout.LayoutParams controlHeadingParams = new LinearLayout.LayoutParams(-1, -2);
+        controlHeadingParams.topMargin = dp(26);
+        layout.addView(controlTitle, controlHeadingParams);
+
+        TextView controlHelp = new TextView(this);
+        controlHelp.setText("To tap and swipe from the Grixdroid website, enable the GRIXDroid Remote Control accessibility service below. Android requires you to switch it on yourself. The service only performs the actions you send from your own paired viewer; it does not read screen text.");
+        controlHelp.setTextSize(14);
+        controlHelp.setTextColor(0xff68758a);
+        LinearLayout.LayoutParams controlHelpParams = new LinearLayout.LayoutParams(-1, -2);
+        controlHelpParams.topMargin = dp(8);
+        layout.addView(controlHelp, controlHelpParams);
+
+        remoteControlStatus = new TextView(this);
+        remoteControlStatus.setTextSize(13);
+        remoteControlStatus.setTextColor(0xff68758a);
+        LinearLayout.LayoutParams controlStatusParams = new LinearLayout.LayoutParams(-1, -2);
+        controlStatusParams.topMargin = dp(8);
+        layout.addView(remoteControlStatus, controlStatusParams);
+
+        remoteControlButton = new Button(this);
+        remoteControlButton.setText("Open Accessibility settings");
+        remoteControlButton.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            } catch (RuntimeException error) {
+                showStatus("Could not open Accessibility settings: " + error.getMessage());
+            }
+        });
+        layout.addView(remoteControlButton, fullWidthParams());
+        updateRemoteControlState();
 
         statusView = new TextView(this);
         statusView.setTextSize(15);
@@ -274,6 +313,22 @@ public final class MainActivity extends Activity {
             while ((line = reader.readLine()) != null) value.append(line);
             return value.toString();
         }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        updateRemoteControlState();
+    }
+
+    private void updateRemoteControlState() {
+        if (remoteControlStatus == null) return;
+        String enabled = Settings.Secure.getString(getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        String component = new ComponentName(this, RemoteControlAccessibilityService.class).flattenToString();
+        boolean active = enabled != null && enabled.toLowerCase().contains(component.toLowerCase());
+        remoteControlStatus.setText(active
+            ? "Remote touch control is enabled. Start screen sharing to use it from the website."
+            : "Remote touch control is off. Screen viewing still works; taps and swipes will stay disabled until you enable it.");
+        remoteControlStatus.setTextColor(active ? 0xff35724c : 0xff68758a);
     }
 
     @Override protected void onStart() {

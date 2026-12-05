@@ -44,7 +44,10 @@
 .grix-phone-worker-live[data-state="online"] { border-color:#d1e9da; background:#f1faf4; color:#318154 !important; }
 .grix-phone-worker-live[data-state="pending"] { border-color:#eadfbe; background:#fffaf0; color:#8b6a21 !important; }
 .grix-phone-worker-screen { position:relative; display:grid; place-items:center; min-height:220px; overflow:hidden; border:1px solid #e1e6ee; border-radius:12px; background:#0e1420; }
-.grix-phone-worker-screen img { display:block; max-width:100%; max-height:72svh; width:auto; height:auto; object-fit:contain; }
+.grix-phone-worker-screen img { display:block; max-width:100%; max-height:72svh; width:auto; height:auto; object-fit:contain; touch-action:none; user-select:none; -webkit-user-drag:none; cursor:crosshair; }
+.grix-phone-worker-nav { display:flex; flex-wrap:wrap; gap:.5rem; }
+.grix-phone-worker-nav button { min-height:36px; padding:.45rem .8rem; border:1px solid #dfe4ec; border-radius:8px; background:#f8fafc; color:#344158; font-size:.68rem; font-weight:750; cursor:pointer; }
+.grix-phone-worker-nav button:disabled { opacity:.45; cursor:not-allowed; }
 .grix-phone-worker-placeholder { display:grid; justify-items:center; gap:.6rem; padding:2rem 1rem; color:#aab4c4; text-align:center; }
 .grix-phone-worker-placeholder[hidden] { display:none; }
 .grix-phone-worker-placeholder strong { color:#e6ebf3; font-size:.78rem; }

@@ -111,6 +111,7 @@ export function mountPhoneWorker(
     if (!device) {
       devicePanel.hidden = true;
       unpairButton.hidden = true;
+      card.querySelectorAll<HTMLButtonElement>('[data-phone-key]').forEach(button => { button.disabled = true; });
       viewerToken = '';
       viewerTokenExpiresAt = 0;
       clearImage();

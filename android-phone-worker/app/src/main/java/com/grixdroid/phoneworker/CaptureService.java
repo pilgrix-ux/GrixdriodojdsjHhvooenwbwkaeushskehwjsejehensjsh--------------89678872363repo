@@ -357,11 +357,16 @@ public final class CaptureService extends Service {
 
     private String readError(InputStream stream) {
         if (stream == null) return "";
-        try (InputStream input = stream) {
-            byte[] bytes = new byte[512];
-            int count = input.read(bytes);
-            if (count <= 0) return "";
-            return new String(bytes, 0, count, java.nio.charset.StandardCharsets.UTF_8)
+        try (InputStream input = stream; ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[2048];
+            int count;
+            int total = 0;
+            while ((count = input.read(buffer)) > 0 && total < 16 * 1024) {
+                int allowed = Math.min(count, 16 * 1024 - total);
+                output.write(buffer, 0, allowed);
+                total += allowed;
+            }
+            return output.toString(java.nio.charset.StandardCharsets.UTF_8.name())
                 .replaceAll("[\\r\\n]+", " ").trim();
         } catch (Exception ignored) {
             return "";

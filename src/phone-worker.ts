@@ -51,9 +51,10 @@ export function mountPhoneWorker(
     '<div class="grix-phone-worker-message" id="grix-phone-worker-message" role="status">Generate a code to securely pair your Android phone. Your phone will ask you to approve screen sharing before anything is sent.</div>',
     '<div class="grix-phone-worker-device" id="grix-phone-worker-device" hidden>',
     '  <div class="grix-phone-worker-device-info"><div><strong id="grix-phone-worker-name">Android phone</strong><span id="grix-phone-worker-meta">Waiting for screen sharing</span></div><span class="grix-phone-worker-live" id="grix-phone-worker-live">OFFLINE</span></div>',
-    '  <div class="grix-phone-worker-screen"><img id="grix-phone-worker-image" alt="Screen preview from your paired Android phone" draggable="false" hidden><div class="grix-phone-worker-placeholder" id="grix-phone-worker-placeholder"><span class="grix-phone-worker-phone">▯</span><strong>Your Android screen will appear here</strong><span>Open the GRIXDroid Worker app and start screen sharing.</span></div></div>',
+    '  <div class="grix-phone-worker-screen"><img id="grix-phone-worker-image" alt="Live screen from your paired Android phone. Tap or swipe to control it." draggable="false" hidden><div class="grix-phone-worker-placeholder" id="grix-phone-worker-placeholder"><span class="grix-phone-worker-phone">▯</span><strong>Your Android screen will appear here</strong><span>Open the GRIXDroid Worker app and start screen sharing.</span></div></div>',
+    '  <div class="grix-phone-worker-nav"><button type="button" data-phone-key="BACK" disabled>Back</button><button type="button" data-phone-key="HOME" disabled>Home</button><button type="button" data-phone-key="RECENTS" disabled>Recent apps</button></div>',
     '</div>',
-    '<p class="grix-phone-worker-footnote">Screen preview updates about twice per second. Android displays a persistent screen-sharing notification with a Stop control. This connection currently provides viewing only; remote taps and swipes are not enabled.</p>',
+    '<p class="grix-phone-worker-footnote">Tap or swipe the live screen to control your phone. Enable the GRIXDroid Remote Control accessibility service in the phone app first. Android keeps a visible screen-sharing notification and you can stop sharing at any time.</p>',
   ].join('');
   container.prepend(card);
 
@@ -124,6 +125,7 @@ export function mountPhoneWorker(
       device.model,
       device.android_release ? 'Android ' + device.android_release : '',
     ].filter(Boolean).join(' · ');
+    card.querySelectorAll<HTMLButtonElement>('[data-phone-key]').forEach(button => { button.disabled = !online; });
     liveLabel.textContent = online ? 'SCREEN SHARING' : 'OFFLINE';
     liveLabel.dataset.state = online ? 'online' : 'offline';
     setStatus(online ? 'Phone online' : 'Phone paired · offline', online ? 'online' : 'offline');
@@ -199,6 +201,62 @@ export function mountPhoneWorker(
       fetchingFrame = false;
     }
   }
+
+  async function sendRemoteAction(action: Record<string, unknown>): Promise<void> {
+    if (!currentDevice || status.dataset.state !== 'online') throw new Error('Connect your phone and start screen sharing first.');
+    if (!viewerToken || viewerTokenExpiresAt - Date.now() < 20_000) await refreshViewerToken();
+    const response = await fetch(PHONE_API + '/v1/phone/actions', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + viewerToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify(action),
+      cache: 'no-store',
+    });
+    const payload = await response.json().catch(() => null) as { error?: string } | null;
+    if (!response.ok) throw new Error(payload?.error || 'The phone did not accept that control action.');
+  }
+
+  let pointerStart: { x: number; y: number; clientX: number; clientY: number; at: number; pointerId: number } | null = null;
+  image.style.touchAction = 'none';
+  image.addEventListener('pointerdown', (event: PointerEvent) => {
+    if (status.dataset.state !== 'online' || image.hidden) return;
+    const rect = image.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    pointerStart = {
+      x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)),
+      y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)),
+      clientX: event.clientX,
+      clientY: event.clientY,
+      at: Date.now(),
+      pointerId: event.pointerId,
+    };
+    try { image.setPointerCapture(event.pointerId); } catch { /* Pointer capture is best-effort. */ }
+    event.preventDefault();
+  });
+  image.addEventListener('pointerup', (event: PointerEvent) => {
+    const start = pointerStart;
+    pointerStart = null;
+    if (!start || start.pointerId !== event.pointerId) return;
+    const rect = image.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const end = {
+      x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)),
+      y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)),
+    };
+    const distance = Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY);
+    const action = distance < 12
+      ? { type: 'tap', x: start.x, y: start.y }
+      : { type: 'swipe', x1: start.x, y1: start.y, x2: end.x, y2: end.y, durationMs: Math.max(120, Math.min(900, Date.now() - start.at)) };
+    void sendRemoteAction(action).catch(error => showMessage(describeError(error), 'error'));
+    event.preventDefault();
+  });
+  image.addEventListener('pointercancel', () => { pointerStart = null; });
+
+  card.querySelectorAll<HTMLButtonElement>('[data-phone-key]').forEach(button => {
+    button.addEventListener('click', () => {
+      const key = button.dataset.phoneKey;
+      if (key) void sendRemoteAction({ type: 'key', key }).catch(error => showMessage(describeError(error), 'error'));
+    });
+  });
 
   async function pollDevices(): Promise<void> {
     if (disposed || pollingDevices || pairingInProgress) return;

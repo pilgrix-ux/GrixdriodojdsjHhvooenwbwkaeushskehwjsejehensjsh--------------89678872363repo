@@ -407,6 +407,7 @@ public final class CaptureService extends Service {
     }
 
     @Override public void onDestroy() {
+        captureStarted = false;
         if (!startupFailed) sendStatus("Screen sharing stopped.");
         if (imageReader != null) {
             imageReader.setOnImageAvailableListener(null, null);

@@ -26,6 +26,9 @@ import android.util.DisplayMetrics;
 import android.view.Display;
 import android.view.WindowManager;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -57,7 +60,9 @@ public final class CaptureService extends Service {
     private HandlerThread captureThread;
     private Handler captureHandler;
     private ExecutorService uploadExecutor;
+    private ExecutorService commandExecutor;
     private final AtomicBoolean uploadInProgress = new AtomicBoolean(false);
+    private final AtomicBoolean commandPollInProgress = new AtomicBoolean(false);
     private int framesReceived;
     private volatile int framesSent;
     private long lastUploadScheduledAt;
@@ -86,6 +91,11 @@ public final class CaptureService extends Service {
         captureHandler = new Handler(captureThread.getLooper());
         uploadExecutor = Executors.newSingleThreadExecutor(runnable -> {
             Thread thread = new Thread(runnable, "grixdroid-frame-upload");
+            thread.setDaemon(true);
+            return thread;
+        });
+        commandExecutor = Executors.newSingleThreadExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "grixdroid-remote-commands");
             thread.setDaemon(true);
             return thread;
         });
@@ -174,7 +184,10 @@ public final class CaptureService extends Service {
 
             captureStarted = true;
             updateNotification("Sharing your screen with Grixdroid. Tap Stop sharing to end.");
-            sendStatus("Capture running. Waiting for the first screen frame…");
+            sendStatus(RemoteControlAccessibilityService.isEnabled()
+                ? "Capture running. Screen sharing and remote touch control are ready."
+                : "Capture running. Enable GRIXDroid Remote Control in Accessibility settings to allow taps and swipes.");
+            captureHandler.postDelayed(commandPollRunnable, 250);
         } catch (RuntimeException error) {
             startupFailed = true;
             String detail = error.getMessage();
@@ -184,6 +197,50 @@ public final class CaptureService extends Service {
             stopSelf(startId);
         }
         return START_NOT_STICKY;
+    }
+
+    private final Runnable commandPollRunnable = new Runnable() {
+        @Override public void run() {
+            if (!captureStarted || startupFailed) return;
+            if (RemoteControlAccessibilityService.isEnabled() &&
+                commandPollInProgress.compareAndSet(false, true) &&
+                commandExecutor != null && !commandExecutor.isShutdown()) {
+                String token = getSharedPreferences(PREFS, MODE_PRIVATE).getString("phone_token", "");
+                commandExecutor.execute(() -> pollRemoteCommands(token));
+            }
+            captureHandler.postDelayed(this, 350L);
+        }
+    };
+
+    private void pollRemoteCommands(String token) {
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(PHONE_API + "/v1/phone/commands").openConnection();
+            connection.setRequestMethod("GET");
+            connection.setConnectTimeout(1800);
+            connection.setReadTimeout(1800);
+            connection.setUseCaches(false);
+            connection.setRequestProperty("Authorization", "Bearer " + token);
+            int status = connection.getResponseCode();
+            if (status == HttpURLConnection.HTTP_OK) {
+                String responseText = readError(connection.getInputStream());
+                JSONObject response = new JSONObject(responseText);
+                JSONArray commands = response.optJSONArray("commands");
+                if (commands != null) {
+                    for (int index = 0; index < commands.length(); index++) {
+                        JSONObject command = commands.optJSONObject(index);
+                        if (command != null) RemoteControlAccessibilityService.dispatchRemoteCommand(command);
+                    }
+                }
+            } else if (status == HttpURLConnection.HTTP_UNAUTHORIZED || status == HttpURLConnection.HTTP_FORBIDDEN) {
+                sendStatus("Remote control connection expired. Pair this phone again to reconnect.");
+            }
+        } catch (Exception ignored) {
+            // Network interruptions are transient; the next short poll retries automatically.
+        } finally {
+            if (connection != null) connection.disconnect();
+            commandPollInProgress.set(false);
+        }
     }
 
     private void onImageAvailable(ImageReader reader) {
@@ -368,7 +425,9 @@ public final class CaptureService extends Service {
             projection.stop();
             projection = null;
         }
+        if (captureHandler != null) captureHandler.removeCallbacks(commandPollRunnable);
         if (uploadExecutor != null) uploadExecutor.shutdownNow();
+        if (commandExecutor != null) commandExecutor.shutdownNow();
         if (captureThread != null) captureThread.quitSafely();
         stopForeground(STOP_FOREGROUND_REMOVE);
         super.onDestroy();

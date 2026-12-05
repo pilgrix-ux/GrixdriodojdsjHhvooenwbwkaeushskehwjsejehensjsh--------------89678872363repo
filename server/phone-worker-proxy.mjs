@@ -109,6 +109,8 @@ export function createPhoneWorkerProxy({ env = process.env, fetchImpl = globalTh
         'GET /v1/phone/devices',
         'POST /v1/phone/viewer-token',
         'POST /v1/phone/unpair',
+        'POST /v1/phone/actions',
+        'GET /v1/phone/commands',
         'GET /v1/phone/snapshot',
       ]);
       if (!allowed.has(req.method + ' ' + path)) throw new ProxyError(404, 'not_found', 'Not found.');
@@ -128,15 +130,17 @@ export function createPhoneWorkerProxy({ env = process.env, fetchImpl = globalTh
       // built from the allowlisted path only, so caller-supplied query values are never forwarded.
 
       const token = bearer(req);
-      // Screen snapshots use a short-lived, owner/device-scoped phone-view token minted by Railway,
-      // not the user's Supabase access token. The backend validates its signature, scope and expiry.
-      if (path !== '/v1/phone/snapshot') await validateUser(token);
+      // Snapshot/actions use a short-lived owner-scoped viewer token; commands use the paired
+      // phone's publisher token. The provider verifies each token and its scope.
+      if (!['/v1/phone/snapshot', '/v1/phone/actions', '/v1/phone/commands'].includes(path)) await validateUser(token);
       let body;
       if (req.method === 'POST') {
         const input = await readJsonBody(req);
         if (path === '/v1/phone/viewer-token' || path === '/v1/phone/unpair') {
           if (!/^[0-9a-f-]{36}$/i.test(String(input.deviceId || ''))) throw new ProxyError(400, 'invalid_device_id', 'A valid device ID is required.');
           body = { deviceId: input.deviceId };
+        } else if (path === '/v1/phone/actions') {
+          body = input;
         } else {
           body = {};
         }

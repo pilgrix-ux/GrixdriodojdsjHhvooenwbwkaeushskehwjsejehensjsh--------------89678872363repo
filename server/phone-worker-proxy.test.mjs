@@ -115,3 +115,41 @@ test('phone proxy ignores unused pairing query parameters without forwarding the
   assert.ok(upstream);
   assert.equal(upstream.url, 'https://provider.example/v1/phone/pairings');
 });
+
+
+test('phone proxy forwards viewer-scoped actions and publisher command polling without a Supabase user lookup', async (t) => {
+  const calls = [];
+  const service = await startProxy(async (url, init = {}) => {
+    const parsed = new URL(String(url));
+    calls.push({ path: parsed.pathname, init });
+    if (parsed.pathname === '/v1/phone/actions') {
+      return new Response(JSON.stringify({ queued: true }), { status: 202 });
+    }
+    if (parsed.pathname === '/v1/phone/commands') {
+      return new Response(JSON.stringify({ commands: [] }), { status: 200 });
+    }
+    return new Response('{}', { status: 200 });
+  });
+  t.after(service.close);
+
+  const action = await fetch(service.base + '/api/phone-worker/v1/phone/actions', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer short-lived-view-token', Origin: service.base, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'tap', x: 0.25, y: 0.75 }),
+  });
+  assert.equal(action.status, 202);
+  assert.deepEqual(await action.json(), { queued: true });
+  const commands = await fetch(service.base + '/api/phone-worker/v1/phone/commands', {
+    headers: { Authorization: 'Bearer paired-phone-token', Origin: service.base },
+  });
+  assert.equal(commands.status, 200);
+  assert.deepEqual(await commands.json(), { commands: [] });
+  assert.equal(calls.some((call) => call.path === '/auth/v1/user'), false);
+  const forwardedAction = calls.find((call) => call.path === '/v1/phone/actions');
+  assert.ok(forwardedAction);
+  assert.equal(forwardedAction.init.headers.authorization, 'Bearer short-lived-view-token');
+  assert.equal(forwardedAction.init.body, JSON.stringify({ type: 'tap', x: 0.25, y: 0.75 }));
+  const forwardedCommands = calls.find((call) => call.path === '/v1/phone/commands');
+  assert.ok(forwardedCommands);
+  assert.equal(forwardedCommands.init.headers.authorization, 'Bearer paired-phone-token');
+});

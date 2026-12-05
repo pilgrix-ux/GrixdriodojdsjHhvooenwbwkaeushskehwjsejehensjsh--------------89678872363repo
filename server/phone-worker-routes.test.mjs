@@ -136,6 +136,21 @@ test('paired phone uploads a JPEG and only its owner can request a scoped viewer
   assert.equal(viewer.status, 200);
   const viewerPayload = await viewer.json();
 
+  const tap = await fetch(service.base + '/v1/phone/actions', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + viewerPayload.token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: 'tap', x: 0.4, y: 0.6 }),
+  });
+  assert.equal(tap.status, 202);
+
+  const commands = await fetch(service.base + '/v1/phone/commands', {
+    headers: { Authorization: 'Bearer ' + paired.token },
+  });
+  assert.equal(commands.status, 200);
+  assert.deepEqual((await commands.json()).commands.map(({ type, x, y }) => ({ type, x, y })), [
+    { type: 'tap', x: 0.4, y: 0.6 },
+  ]);
+
   const snapshot = await fetch(service.base + '/v1/phone/snapshot?deviceId=' + deviceId, {
     headers: { Authorization: 'Bearer ' + viewerPayload.token },
   });
